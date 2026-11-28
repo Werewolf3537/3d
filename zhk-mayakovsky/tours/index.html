@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>3D-туры по жилым комплексам | Портфолио Wolf Studio</title>
+    <meta name="description" content="Интерактивные 3D-туры по квартирам и жилым комплексам в Новокузнецке, Кемерово и других городах от Wolf Studio. Виртуальные туры с переключением отделки До и После ремонта.">
+    <meta name="keywords" content="3d тур жк, виртуальный тур по квартире, 3d тур новокузнецк, 3d тур кемерово, Wolf Studio, Кирилл Бахарев">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="3D-туры по жилым комплексам — Wolf Studio">
+    <meta property="og:description" content="Интерактивные виртуальные туры по квартирам от застройщиков: планировки, обзор 360° и сравнение отделки.">
+    <meta property="og:url" content="https://wolf-studio.ru">
+    <meta property="og:image" content="https://wolf-studio.ru">
+
+    <link rel="icon" type="image/png" href="../favicon.png">
+
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="../../style.css">
+
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+        .header-nav .nav-link {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        .page-main-title {
+            text-align: center;
+            line-height: 1.35;
+            margin-bottom: 64px;
+        }
+        .city-section {
+            scroll-margin-top: 110px;
+            margin-bottom: 70px;
+        }
+        .city-section:last-child {
+            margin-bottom: 0;
+        }
+        .city-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-align: center;
+            margin-bottom: 28px;
+        }
+        @media (max-width: 768px) {
+            .page-main-title {
+                margin-bottom: 44px;
+            }
+            .city-section {
+                scroll-margin-top: 90px;
+                margin-bottom: 50px;
+            }
+            .city-title {
+                font-size: 1.45rem;
+                margin-bottom: 20px;
+            }
+        }
+        .site-footer {
+            background-image: url('img/background_contakt.jpg');
+        }
+    </style>
+</head>
+
+<body style="background-color: #1a2026;">
+
+    <!-- ШАПКА СТРАНИЦЫ С БЫСТРЫМ ПЕРЕХОДОМ ПО ГОРОДАМ -->
+    <header class="site-header">
+        <div class="header-container">
+            
+            <a href="https://wolf-studio.ru" class="header-logo-block" style="text-decoration: none;">
+                <img src="img/logo.png" alt="Логотип" class="logo-img">
+                <span class="brand-name">Кирилл Бахарев</span>
+            </a>
+
+            <button class="menu-toggle" aria-label="Открыть меню">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <!-- Якорные ссылки для скролла по городам (строго по центру экрана) -->
+            <nav class="header-nav">
+                <a href="#novokuznetsk" class="nav-link">Новокузнецк</a>
+                <a href="#kemerovo" class="nav-link">Кемерово</a>
+                <!-- Пример добавления нового города:
+                <a href="#novosibirsk" class="nav-link">Новосибирск</a>
+                -->
+            </nav>
+
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ БЛОК СО ВСЕМИ ТУРАМИ ПО ГОРОДАМ -->
+    <main style="padding-top: 130px; padding-bottom: 80px;">
+        <section class="tour-container">
+            
+            <h1 class="block-title page-main-title">3D-туры по жилым комплексам<br>ЖК «Маяковский»</h1>
+
+            <!-- ГОРОД 1: НОВОКУЗНЕЦК -->
+            <div id="novokuznetsk" class="city-section">
+                <h2 class="city-title">Новокузнецк</h2>
+                
+                <div class="tour-grid-page">
+                    
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip1-s30/img/preview.jpg" alt="ЖК Маяковский — Студия 30м² в Новокузнецке, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">Студия 30м²</h3>
+                            <p class="tour-card-descr">Интерактивный 3D-тур по студии с функцией сравнения отделки «До и После ремонта» и навигацией по планировке квартиры.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip1-1k39/img/preview.jpg" alt="ЖК Маяковский — 1-комнатная квартира 39м² в Новокузнецке, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">1-комнатная 39м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip1-2k70/img/preview.jpg" alt="ЖК Маяковский — 2-комнатная квартира 70м² в Новокузнецке, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">2-комнатная 70м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip1-3k80/img/preview.jpg" alt="ЖК Маяковский — 3-комнатная квартира 80м² в Новокузнецке, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">3-комнатная 80м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+
+                </div>
+            </div>
+
+            <!-- ГОРОД 2: КЕМЕРОВО -->
+            <div id="kemerovo" class="city-section">
+                <h2 class="city-title">Кемерово</h2>
+                
+                <div class="tour-grid-page">
+                    
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip2-1k41/img/preview.jpg" alt="ЖК Маяковский — 1-комнатная квартира 41м² в Кемерово, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">1-комнатная 41м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip2-1k41" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip2-2e56/img/preview.jpg" alt="ЖК Маяковский — 2-евро квартира 56м² в Кемерово, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">2-евро 56м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip2-2e56" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                    <div class="tour-card">
+                        <div class="tour-image-box">
+                            <img src="../tip2-2k60/img/preview.jpg" alt="ЖК Маяковский — 2-комнатная квартира 60м² в Кемерово, 3D-тур Wolf Studio" class="tour-img" loading="lazy">
+                        </div>
+                        <div class="tour-info">
+                            <h3 class="tour-card-title">2-комнтаная 60м²</h3>
+                            <p class="tour-card-descr">Виртуальный обзор квартиры с возможностью переключения чистовой отделки и детальным осмотром всех зон.</p>
+                            <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip2-2k60" target="_blank" class="btn-tour">Смотреть тур</a>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ПОДВАЛ САЙТА (КОНТАКТЫ) -->
+    <footer id="contacts" class="site-footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <h2 class="footer-title">Заказать 3D-тур</h2>
+                
+                <div class="footer-contacts-text">
+                    <a href="tel:+79059060419" class="footer-link">+7 (905) 906 04-19</a>
+                    <a href="mailto:wolf-studio@bk.ru" class="footer-link">wolf-studio@bk.ru</a>
+                </div>
+
+                <div class="footer-messengers">
+                    <a href="https://t.me/Werewolf3537" target="_blank" class="footer-btn btn-tg">
+                        <span>Telegram</span>
+                    </a>
+                    <a href="https://wa.me/79059060419" target="_blank" class="footer-btn btn-wa">
+                        <span>WhatsApp</span>
+                    </a>
+                    <a href="https://max.ru/u/f9LHodD0cOKa7M2axwKT3jPzQ-QiKimcpIr7KFHmhdYVWxb_gKNwhKhZTfE" target="_blank" class="footer-btn btn-max">
+                        <span>MAX</span>
+                    </a>
+                </div>
+
+                <div class="footer-copyright" style="margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center; font-size: 0.9rem; color: rgba(255,255,255,0.6);">
+                    <p>© 2026 Wolf Studio. Все права защищены.</p>
+                    <p style="margin-top: 5px; font-size: 0.85rem;">Разработка 3D-визуализации и интерактивных 3D-туров — <span style="color: #FFFFFF; font-weight: 600;">Кирилл Бахарев</span></p>
+                </div>
+                
+            </div>
+        </div>
+    </footer>
+
+    <!-- СКРИПТ ДЛЯ МОБИЛЬНОГО МЕНЮ (БУРГЕРА) -->
+    <script>
+        const menuToggle = document.querySelector('.menu-toggle');
+        const headerNav = document.querySelector('.header-nav');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            headerNav.classList.toggle('active');
+        });
+
+        document.querySelectorAll('.header-nav a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                headerNav.classList.remove('active');
+            });
+        });
+    </script>
+
+</body>
+</html>
