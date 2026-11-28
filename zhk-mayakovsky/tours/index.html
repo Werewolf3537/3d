@@ -30,9 +30,36 @@
             font-size: 1.5rem;
             font-weight: 600;
         }
+        .header-cta-desktop {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #ffffff;
+            text-decoration: none;
+            border: 2px solid #ff8562;
+            padding: 10px 22px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+        .header-cta-desktop:hover {
+            background-color: #ff8562;
+            box-shadow: 0 5px 15px rgba(255, 133, 98, 0.3);
+        }
         @media (min-width: 993px) {
             .mobile-only-nav {
+                display: none !important;
+            }
+        }
+        @media (max-width: 992px) {
+            .header-cta-desktop {
                 display: none;
+            }
+            .mobile-cta-link {
+                margin-top: 35px;
+                border: 2px solid #ff8562;
+                padding: 12px 28px;
+                border-radius: 6px;
+                font-size: 1.25rem !important;
             }
         }
         .page-main-title {
@@ -99,9 +126,10 @@
                 <a href="#novosibirsk" class="nav-link">Новосибирск</a>
                 -->
 
-                <a href="https://wolf-studio.ru" target="_blank" class="nav-link nav-tour-link">Заказать 3D-тур</a>
-                <a href="#contacts" class="nav-link mobile-only-nav">Контакты</a>
+                <a href="#contacts" class="nav-link mobile-only-nav mobile-cta-link">Заказать 3D-тур</a>
             </nav>
+
+            <a href="#contacts" class="header-cta-desktop">Заказать 3D-тур</a>
 
         </div>
     </header>
