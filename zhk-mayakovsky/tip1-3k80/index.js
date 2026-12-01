@@ -36,7 +36,7 @@
   // ГЛАВНЫЕ НАСТРОЙКИ ПРОЕКТА
   // =========================================================================
   var ENABLE_REPAIR_SWITCH = true; // true = сравнение отделки включено, false = полностью скрыто
-  var REPAIR_COMPARE_MODE = "slider"; // "slider" = шторка До/После на экране, "switch" = iOS-тумблер
+  var REPAIR_COMPARE_MODE = "switch"; // "slider" = шторка До/После на экране, "switch" = iOS-тумблер
   var ENABLE_SWITCH_HINT = true;   // true = показывать подсказку под iOS-тумблером, false = скрыть
   var ENABLE_MINIMAP = true;
   var ENABLE_AUDIO_GUIDE = false;        // true = планировка включена, false = полностью скрыта
@@ -51,7 +51,7 @@
   var START_WITH_REPAIR = false;    // true = старт с ремонтом (_REPAIR), false = без ремонта
   var START_SCENE_INDEX = 2;        // Индекс стартовой сцены (нумерация с 0)
   var KEEP_VIEW_ANGLE = true;       // true = смотреть по ходу движения, false = стартовый ракурс сцены (initialViewParameters)
-  var APARTMENT_TITLE = "1-КОМНАТНАЯ | 39м²";
+  var APARTMENT_TITLE = "3-КОМНАТНАЯ | 80м²";
   var TILES_URL = "https://storage.yandexcloud.net/3d-zhk-mayakovsky/tip1-3k80/tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
   var CAMERA_DRAG_SPEED = 0.65;     // Скорость вращения камеры (0.3 - плавно, 1.0 - стандарт)
   var CAMERA_INERTIA = 4.5;         // Затухание инерции (2.0 - длинный докат, 8.0 - быстрая остановка)
@@ -505,21 +505,45 @@
   var compareSliderEl = document.getElementById('repair-compare-slider');
   var compareHandleEl = document.getElementById('repair-compare-handle');
 
+  var resolvedPlanUrls = {};
+  var activePlanBase = '';
+  function setMiniMapPlan(baseName) {
+    if (!mapImageEl || activePlanBase === baseName) return;
+    activePlanBase = baseName;
+    if (resolvedPlanUrls[baseName]) {
+      mapImageEl.src = resolvedPlanUrls[baseName];
+      return;
+    }
+    var exts = ['webp', 'png', 'jpg'];
+    var idx = 0;
+    function tryNext() {
+      if (idx >= exts.length) return;
+      var candidate = 'img/' + baseName + '.' + exts[idx++];
+      var probe = new Image();
+      probe.onload = function() {
+        resolvedPlanUrls[baseName] = candidate;
+        if (activePlanBase === baseName) mapImageEl.src = candidate;
+      };
+      probe.onerror = tryNext;
+      probe.src = candidate;
+    }
+    tryNext();
+  }
+
   if (!ENABLE_REPAIR_SWITCH) {
     if (switchWrapper) switchWrapper.style.display = 'none';
     if (hintBox) hintBox.style.display = 'none';
     if (compareSliderEl) compareSliderEl.classList.add('is-hidden');
-    if (mapImageEl) mapImageEl.src = 'img/plan.jpg';
+    setMiniMapPlan('plan');
   } else if (isSliderModeActive) {
     if (switchWrapper) switchWrapper.style.display = 'none';
     if (hintBox) hintBox.style.display = 'none';
-    if (mapImageEl) mapImageEl.src = 'img/plan_REPAIR.jpg';
+    setMiniMapPlan('plan_REPAIR');
     if (compareSliderEl && compareHandleEl) {
       compareSliderEl.classList.remove('is-hidden');
       compareSliderEl.classList.add('is-pulsing');
       compareSliderEl.style.left = (currentSplitRatio * 100) + '%';
 
-      var lastPlanSrc = 'img/plan_REPAIR.jpg';
       var draggingSlider = false;
       var demoAnimId = null;
 
@@ -528,13 +552,7 @@
         compareSliderEl.style.left = (currentSplitRatio * 100).toFixed(2) + '%';
         if (viewer.setSplitRatio) viewer.setSplitRatio(currentSplitRatio);
 
-        if (mapImageEl) {
-          var nextPlan = currentSplitRatio > 0.5 ? 'img/plan.jpg' : 'img/plan_REPAIR.jpg';
-          if (nextPlan !== lastPlanSrc) {
-            lastPlanSrc = nextPlan;
-            mapImageEl.src = nextPlan;
-          }
-        }
+        setMiniMapPlan(currentSplitRatio > 0.5 ? 'plan' : 'plan_REPAIR');
       };
 
       var updateSliderByClientX = function(clientX) {
@@ -608,9 +626,7 @@
     var syncInterfaceStyle = function() {
       if (!finishToggleInput) return;
       finishToggleInput.checked = isWhiteStyle;
-      if (mapImageEl) {
-        mapImageEl.src = isWhiteStyle ? 'img/plan_REPAIR.jpg' : 'img/plan.jpg';
-      }
+      setMiniMapPlan(isWhiteStyle ? 'plan_REPAIR' : 'plan');
     };
 
     syncInterfaceStyle();
