@@ -265,10 +265,20 @@ body {
     overflow: hidden;
 }
 
+.hero-gallery-section {
+    --hero-scale: 1;
+}
+
+@media (max-width: 1279px) and (min-width: 813px) {
+    .hero-gallery-section {
+        --hero-scale: calc(100vw / 1280);
+    }
+}
+
 .hero-title {
     font-family: var(--font-title);
     font-weight: 400;
-    font-size: 64px;
+    font-size: calc(var(--ts, 64px) * var(--hero-scale));
     line-height: 1.05;
     color: var(--ui-font-white);
     display: flex;
@@ -282,13 +292,17 @@ body {
     position: relative;
     display: inline-block;
     white-space: nowrap;
+    left: var(--rx, 0%);
+    top: calc(var(--ry, 0px) * var(--hero-scale));
 }
 
 .hero-subtitle {
     position: relative;
-    font-size: 18px;
+    font-size: calc(var(--ss, 18px) * max(0.8, var(--hero-scale)));
     color: var(--ui-font-white);
     max-width: 560px;
+    left: var(--sx, 0%);
+    top: calc(var(--sy, 0px) * var(--hero-scale));
 }
 
 .hero-thumbs-bar {
@@ -644,24 +658,34 @@ body {
         padding: 22px;
     }
     .hero-slide {
-        min-height: 360px;
+        min-height: 340px;
+    }
+    .hero-slide-img {
+        min-height: 340px;
+        object-fit: cover;
     }
     .hero-slide-content {
-        padding: 24px 16px 76px;
+        padding: 20px 16px 64px;
+        justify-content: space-between;
+        gap: 16px;
     }
     .hero-title {
-        font-size: clamp(24px, 6.5vw, 36px) !important;
-        gap: 6px;
+        font-size: clamp(22px, 6.2vw, 34px) !important;
+        line-height: 1.12;
+        gap: 4px;
     }
     .hero-title span {
         left: 0 !important;
         top: 0 !important;
         white-space: normal;
+        word-break: break-word;
     }
     .hero-subtitle {
         font-size: 14px !important;
+        line-height: 1.35;
         left: 0 !important;
         top: 0 !important;
+        max-width: 100%;
     }
     .hero-thumbs-bar {
         right: 16px;

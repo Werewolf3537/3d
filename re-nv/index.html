@@ -3,15 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Виртуальная 3D-презентация планировок — ЖК Энтузиаст | Реновация</title>
-    <meta name="description" content="Интерактивные 3D-туры по планировкам коллекционного дома Энтузиаст от застройщика Реновация в Новокузнецке.">
+    <title>Виртуальная 3D-презентация планировок | Реновация</title>
+    <meta name="description" content="Интерактивные 3D-туры по планировкам застройщика Реновация в Новокузнецке.">
     <meta name="keywords" content="3D-тур, ЖК Энтузиаст, Реновация Новокузнецк, виртуальная презентация планировок">
 
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Виртуальная 3D-презентация планировок — ЖК Энтузиаст">
-    <meta property="og:description" content="Интерактивные 3D-туры по планировкам от застройщика Реновация">
-    <meta property="og:url" content="">
-    <meta property="og:image" content="img/baner.webp">
+    <meta property="og:title" content="3D-презентация планировок Реновация">
+    <meta property="og:description" content="Интерактивные 3D-туры по планировкам застройщика Реновация в Новокузнецке.">
+    <meta property="og:url" content="https://3d.wolf-studio.ru/re-nv/">
+    <meta property="og:image" content="https://3d.wolf-studio.ru/re-nv/img/og_preview.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+
+
+    <link rel="icon" type="image/png" href="img/favicon.png">
+    <link rel="apple-touch-icon" href="img/favicon.png">
 
     <link rel="preconnect" href="https://idalite.ru">
     <link rel="stylesheet" href="style.css">
@@ -63,12 +68,12 @@
                             <img src="img/entuziast.webp" alt="Коллекционный дом" class="hero-slide-img" style="transform: translate(0%, 0%) scale(1);">
                             <div class="hero-slide-overlay" style="background: rgba(0, 0, 0, 0.25);"></div>
                             <div class="hero-slide-content">
-                                <h1 class="hero-title" style="font-size: 84px;">
-                                    <span data-x="0" data-y="102" style="left: 0%; top: 102px;">Коллекционный дом</span>
-                                    <span data-x="12" data-y="126" style="left: 12%; top: 126px;">в историческом центре</span>
-                                    <span data-x="47" data-y="161" style="left: 47%; top: 161px;">Новокузнецка</span>
+                                <h1 class="hero-title" style="--ts: 84px;">
+                                    <span data-x="0" data-y="102" style="--rx: 0%; --ry: 102px;">Коллекционный дом</span>
+                                    <span data-x="12" data-y="126" style="--rx: 12%; --ry: 126px;">в историческом центре</span>
+                                    <span data-x="47" data-y="161" style="--rx: 47%; --ry: 161px;">Новокузнецка</span>
                                 </h1>
-                                <p class="hero-subtitle" style="font-size: 18px; left: 0%; top: 0px;">Концепция, превосходящая представления о жилье премиум-класса</p>
+                                <p class="hero-subtitle" style="--ss: 18px; --sx: 0%; --sy: 0px;">Концепция, превосходящая представления о жилье премиум-класса</p>
                             </div>
                         </div>
                         </div>
@@ -129,10 +134,10 @@
                             <img src="img/michurin.webp" alt="Мичурин" class="hero-slide-img" style="transform: translate(0%, 0%) scale(1);">
                             <div class="hero-slide-overlay" style="background: rgba(0, 0, 0, 0.22);"></div>
                             <div class="hero-slide-content">
-                                <h1 class="hero-title" style="font-size: 84px;">
-                                    <span data-x="0" data-y="600" style="left: 0%; top: 600px;">Мичурин</span>
+                                <h1 class="hero-title" style="--ts: 84px;">
+                                    <span data-x="0" data-y="600" style="--rx: 0%; --ry: 600px;">Мичурин</span>
                                 </h1>
-                                <p class="hero-subtitle" style="font-size: 22px; left: 0%; top: 3px;">Дом отличник, где всё сделано на 5+</p>
+                                <p class="hero-subtitle" style="--ss: 22px; --sx: 0%; --sy: 3px;">Дом отличник, где всё сделано на 5+</p>
                             </div>
                         </div>
                         </div>
@@ -261,16 +266,21 @@
         });
 
         (function () {
+            const nav = document.querySelector('.header-nav');
             const navLinks = Array.from(document.querySelectorAll('.header-nav .nav-link'));
             const sections = Array.from(document.querySelectorAll('.city-section'));
             if (!navLinks.length || !sections.length) return;
+            let lastId = '';
 
-            function setActive(id) {
+            function setActive(id, centerMenu) {
+                if (id === lastId && !centerMenu) return;
+                lastId = id;
                 navLinks.forEach((link) => {
                     const isMatch = link.getAttribute('href') === '#' + id;
                     link.classList.toggle('is-active', isMatch);
-                    if (isMatch && link.scrollIntoView) {
-                        link.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                    if (isMatch && centerMenu && nav) {
+                        const targetLeft = link.offsetLeft - (nav.clientWidth / 2) + (link.offsetWidth / 2);
+                        nav.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
                     }
                 });
             }
@@ -278,12 +288,12 @@
             navLinks.forEach((link) => {
                 link.addEventListener('click', () => {
                     const id = (link.getAttribute('href') || '').replace(/^#/, '');
-                    if (id) setActive(id);
+                    if (id) setActive(id, true);
                 });
             });
 
             function onScroll() {
-                const offset = 160;
+                const offset = 150;
                 let currentId = sections.at(0).id;
                 sections.forEach((sec) => {
                     if (sec.getBoundingClientRect().top <= offset) {
@@ -293,7 +303,7 @@
                 if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 20)) {
                     currentId = sections.at(sections.length - 1).id;
                 }
-                setActive(currentId);
+                setActive(currentId, false);
             }
 
             window.addEventListener('scroll', onScroll, { passive: true });
