@@ -230,12 +230,15 @@ body {
 
 .hero-slide {
     overflow: hidden;
+    aspect-ratio: 16 / 9;
+    max-height: 88vh;
     min-height: 540px;
+    container-type: size;
 }
 
 .hero-slide-img {
     width: 100%;
-    height: auto;
+    height: 100%;
     max-height: 88vh;
     object-fit: cover;
     display: block;
@@ -257,7 +260,7 @@ body {
     inset: 0;
     max-width: var(--container-width);
     margin: 0 auto;
-    padding: 48px 24px;
+    padding: clamp(20px, 3.3vw, 48px) clamp(16px, 2vw, 24px);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -265,44 +268,36 @@ body {
     overflow: hidden;
 }
 
-.hero-gallery-section {
-    --hero-scale: 1;
-}
-
-@media (max-width: 1279px) and (min-width: 813px) {
-    .hero-gallery-section {
-        --hero-scale: calc(100vw / 1280);
-    }
-}
-
 .hero-title {
     font-family: var(--font-title);
     font-weight: 400;
-    font-size: calc(var(--ts, 64px) * var(--hero-scale));
-    line-height: 1.05;
+    font-size: clamp(20px, calc(var(--ts, 64px) * min(100vw, 1440px) / 1440px), var(--ts, 64px));
+    line-height: 1.08;
     color: var(--ui-font-white);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     width: 100%;
-    gap: 4px;
+    gap: clamp(2px, 0.3vw, 4px);
 }
 
 .hero-title span {
     position: relative;
     display: inline-block;
+    max-width: 100%;
     white-space: nowrap;
     left: var(--rx, 0%);
-    top: calc(var(--ry, 0px) * var(--hero-scale));
+    top: calc((var(--ry, 0px) / 800px) * 100cqh);
 }
 
 .hero-subtitle {
     position: relative;
-    font-size: calc(var(--ss, 18px) * max(0.8, var(--hero-scale)));
+    font-size: clamp(12px, calc(var(--ss, 18px) * min(100vw, 1440px) / 1440px), var(--ss, 18px));
+    line-height: 1.35;
     color: var(--ui-font-white);
-    max-width: 560px;
+    max-width: min(560px, 92%);
     left: var(--sx, 0%);
-    top: calc(var(--sy, 0px) * var(--hero-scale));
+    top: calc((var(--sy, 0px) / 800px) * 100cqh);
 }
 
 .hero-thumbs-bar {
@@ -658,34 +653,25 @@ body {
         padding: 22px;
     }
     .hero-slide {
-        min-height: 340px;
+        aspect-ratio: 4 / 3;
+        min-height: 280px;
     }
     .hero-slide-img {
-        min-height: 340px;
+        min-height: 280px;
         object-fit: cover;
     }
     .hero-slide-content {
-        padding: 20px 16px 64px;
+        padding: 20px 16px 24px;
         justify-content: space-between;
-        gap: 16px;
-    }
-    .hero-title {
-        font-size: clamp(22px, 6.2vw, 34px) !important;
-        line-height: 1.12;
-        gap: 4px;
+        gap: 12px;
     }
     .hero-title span {
-        left: 0 !important;
-        top: 0 !important;
         white-space: normal;
-        word-break: break-word;
+        left: clamp(0%, var(--rx, 0%), 35%);
     }
     .hero-subtitle {
-        font-size: 14px !important;
-        line-height: 1.35;
-        left: 0 !important;
-        top: 0 !important;
         max-width: 100%;
+        left: clamp(0%, var(--sx, 0%), 20%);
     }
     .hero-thumbs-bar {
         right: 16px;
