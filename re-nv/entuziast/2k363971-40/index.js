@@ -1,0 +1,1750 @@
+/*!
+ * ============================================================================
+ * WolfTour Engine — Основная логика виртуального тура
+ * © 2026 Wolf Studio (https://wolf-studio.ru) | Кирилл Бахарев. Все права защищены.
+ *
+ * ВНИМАНИЕ: Данный программный код является интеллектуальной собственностью
+ * правообладателя. Запрещено копировать, модифицировать, распространять,
+ * декомпилировать или размещать данный код и его части на любых сайтах
+ * и серверах без предварительного письменного согласия автора.
+ * Незаконное использование преследуется по закону (ст. 1259, 1301 ГК РФ).
+ * ============================================================================
+ */
+'use strict';
+
+(function() {
+  var COPYRIGHT_NOTICE = '© 2026 Wolf Studio (https://wolf-studio.ru) | Кирилл Бахарев. Все права защищены. Использование, копирование и размещение кода на сторонних сайтах без письменного согласия правообладателя запрещены.';
+  try {
+    Object.defineProperty(window, 'WOLFTOUR_COPYRIGHT', {
+      value: COPYRIGHT_NOTICE,
+      writable: false,
+      configurable: false
+    });
+    if (typeof console !== 'undefined' && console.log) {
+      console.log(
+        '%c WolfTour Engine %c ' + COPYRIGHT_NOTICE,
+        'background:#007bff;color:#fff;font-weight:bold;padding:3px 6px;border-radius:3px;',
+        'color:#9aa5b1;padding:3px 0;'
+      );
+    }
+  } catch (e) {}
+
+  var WolfTour = window.WolfTour;
+  var data = window.APP_DATA;
+
+  // =========================================================================
+  // ГЛАВНЫЕ НАСТРОЙКИ ПРОЕКТА
+  // =========================================================================
+  var ENABLE_REPAIR_SWITCH = true; // true = сравнение отделки включено, false = полностью скрыто
+  var REPAIR_COMPARE_MODE = "switch"; // "slider" = шторка До/После на экране, "switch" = iOS-тумблер
+  var ENABLE_SWITCH_HINT = true;   // true = показывать подсказку под iOS-тумблером, false = скрыть
+  var ENABLE_MINIMAP = true;
+  var ENABLE_AUDIO_GUIDE = false;          // true = кнопка АвтоГида включена, false = скрыта
+  var AUDIO_GUIDE_CIRCLE_SEC = 10;         // Время полного оборота 360° по горизонтали (в секундах)
+  var AUDIO_GUIDE_SCENE_PAUSE_SEC = 0;   // Пауза между сценами (в секундах)
+  var ENABLE_MINIMAP_HINT = true;  // true = показывать подсказку над кнопкой «Планировка», false = скрыть
+  var MINIMAP_OPEN_DESKTOP = false; // true = планировка сразу открыта на ПК, false = свёрнута
+  var MINIMAP_OPEN_MOBILE = false;  // true = планировка сразу открыта на мобильных, false = свёрнута
+  var ENABLE_FULLSCREEN = true;     // true = кнопка полного экрана авто-включается в iframe, false = всегда скрыта
+  var ENABLE_GYROSCOPE = true;     // true = кнопка гироскопа включена на мобильных, false = скрыта
+  var ENABLE_DEMO_WATERMARK = false; // true = тестовая сетка поверх панорамы (для демо заказчику)
+  var ENABLE_START_HINT = true;     // true = показывать стартовую подсказку управления, false = скрыть
+  var ENABLE_TV_AUTOSHOW = true;    // true = автообзор 360° и переход по турам после простоя (для ТВ)
+  var TV_IDLE_SECONDS = 60;         // Через сколько секунд бездействия запускать автопросмотр
+  var TV_ROTATION_SECONDS = 80;     // Время одного полного оборота 360° в секундах (меньше = быстрее)
+  var TV_SWITCH_TO_NEXT_TOUR = true;// true = перейти по ссылке из меню после круга, false = крутить текущий тур заново
+  var TV_HIDE_HOTSPOTS = true;      // true = скрывать хотспоты во время автопоказа, false = оставлять
+  var SMART_SCROLL = true;          // true = умный скролл в iframe (зум после клика или с Ctrl)
+  var START_WITH_REPAIR = false;    // true = старт с ремонтом (_REPAIR), false = без ремонта
+  var START_SCENE_INDEX = 0;        // Индекс стартовой сцены (нумерация с 0)
+  var KEEP_VIEW_ANGLE = true;       // true = смотреть по ходу движения, false = стартовый ракурс сцены (initialViewParameters)
+  var APARTMENT_TITLE = "2-комнатная  | 40,9м²";
+  var TILES_URL = "tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
+  var CAMERA_DRAG_SPEED = 0.65;     // Скорость вращения камеры (0.3 - плавно, 1.0 - стандарт)
+  var CAMERA_INERTIA = 4.5;         // Затухание инерции (2.0 - длинный докат, 8.0 - быстрая остановка)
+  var RADAR_ANGLE_OFFSET = 180;     // Базовый угол поворота луча радара (0 - 360 градусов)
+  // =========================================================================
+
+  var extCfg = (data && data.config) ? data.config : {};
+  if (typeof extCfg.enableRepairSwitch === 'boolean') ENABLE_REPAIR_SWITCH = extCfg.enableRepairSwitch;
+  if (typeof extCfg.repairCompareMode === 'string') REPAIR_COMPARE_MODE = extCfg.repairCompareMode;
+  if (typeof extCfg.enableSwitchHint === 'boolean') ENABLE_SWITCH_HINT = extCfg.enableSwitchHint;
+  if (typeof extCfg.enableMinimap === 'boolean') ENABLE_MINIMAP = extCfg.enableMinimap;
+  if (typeof extCfg.enableMinimapHint === 'boolean') ENABLE_MINIMAP_HINT = extCfg.enableMinimapHint;
+  if (typeof extCfg.minimapOpenDesktop === 'boolean') MINIMAP_OPEN_DESKTOP = extCfg.minimapOpenDesktop;
+  if (typeof extCfg.minimapOpenMobile === 'boolean') MINIMAP_OPEN_MOBILE = extCfg.minimapOpenMobile;
+  if (typeof extCfg.enableAudioGuide === 'boolean') ENABLE_AUDIO_GUIDE = extCfg.enableAudioGuide;
+  if (typeof extCfg.audioGuideCircleSec === 'number') AUDIO_GUIDE_CIRCLE_SEC = extCfg.audioGuideCircleSec;
+  if (typeof extCfg.audioGuideScenePauseSec === 'number') AUDIO_GUIDE_SCENE_PAUSE_SEC = extCfg.audioGuideScenePauseSec;
+  if (typeof extCfg.enableFullscreen === 'boolean') ENABLE_FULLSCREEN = extCfg.enableFullscreen;
+  if (typeof extCfg.enableGyroscope === 'boolean') ENABLE_GYROSCOPE = extCfg.enableGyroscope;
+  if (typeof extCfg.enableDemoWatermark === 'boolean') ENABLE_DEMO_WATERMARK = extCfg.enableDemoWatermark;
+  if (typeof extCfg.enableStartHint === 'boolean') ENABLE_START_HINT = extCfg.enableStartHint;
+  if (typeof extCfg.enableTvAutoshow === 'boolean') ENABLE_TV_AUTOSHOW = extCfg.enableTvAutoshow;
+  if (typeof extCfg.tvIdleSeconds === 'number') TV_IDLE_SECONDS = extCfg.tvIdleSeconds;
+  if (typeof extCfg.tvRotationSeconds === 'number') TV_ROTATION_SECONDS = extCfg.tvRotationSeconds;
+  if (typeof extCfg.tvSwitchToNextTour === 'boolean') TV_SWITCH_TO_NEXT_TOUR = extCfg.tvSwitchToNextTour;
+  if (typeof extCfg.tvHideHotspots === 'boolean') TV_HIDE_HOTSPOTS = extCfg.tvHideHotspots;
+  if (typeof extCfg.startWithRepair === 'boolean') START_WITH_REPAIR = extCfg.startWithRepair;
+  if (typeof extCfg.startSceneIndex === 'number') START_SCENE_INDEX = extCfg.startSceneIndex;
+  if (typeof extCfg.keepViewAngle === 'boolean') KEEP_VIEW_ANGLE = extCfg.keepViewAngle;
+  if (typeof extCfg.apartmentTitle === 'string' && extCfg.apartmentTitle) APARTMENT_TITLE = extCfg.apartmentTitle;
+  if (typeof extCfg.tilesUrl === 'string' && extCfg.tilesUrl) TILES_URL = extCfg.tilesUrl;
+  if (typeof extCfg.cameraDragSpeed === 'number') CAMERA_DRAG_SPEED = extCfg.cameraDragSpeed;
+  if (typeof extCfg.cameraInertia === 'number') CAMERA_INERTIA = extCfg.cameraInertia;
+  if (typeof extCfg.radarAngleOffset === 'number') RADAR_ANGLE_OFFSET = extCfg.radarAngleOffset;
+
+  var isWhiteStyle = Boolean(START_WITH_REPAIR);
+
+  // Элементы DOM
+  var panoElement = document.querySelector('#pano');
+  var sceneNameElement = document.querySelector('#titleBar .sceneName');
+  var sceneListElement = document.querySelector('#sceneList');
+  var sceneListToggleElement = document.querySelector('#sceneListToggle');
+
+  // Определение десктопа или мобильного устройства
+  if (window.matchMedia) {
+    var setMode = function() {
+      if (mql.matches) {
+        document.body.classList.remove('desktop');
+        document.body.classList.add('mobile');
+      } else {
+        document.body.classList.remove('mobile');
+        document.body.classList.add('desktop');
+      }
+    };
+    var mql = matchMedia("(max-width: 500px), (max-height: 500px)");
+    setMode();
+    if (mql.addEventListener) {
+      mql.addEventListener('change', setMode);
+    } else if (mql.addListener) {
+      mql.addListener(setMode);
+    }
+  } else {
+    document.body.classList.add('desktop');
+  }
+
+  // Определение сенсорного экрана
+  document.body.classList.add('no-touch');
+  window.addEventListener('touchstart', function onFirstTouch() {
+    document.body.classList.remove('no-touch');
+    document.body.classList.add('touch');
+    window.removeEventListener('touchstart', onFirstTouch);
+  });
+
+  // Определение запуска внутри iframe и инициализация вьюера WolfTour
+  var isInIframe = false;
+  try { isInIframe = window.self !== window.top; } catch (e) { isInIframe = true; }
+  if (window.location.search.indexOf('uiPreview=1') !== -1 || window.location.search.indexOf('mobileSim=1') !== -1) {
+    isInIframe = false;
+  }
+  var useSmartScroll = SMART_SCROLL && isInIframe;
+
+  var viewer = new WolfTour.Viewer(panoElement, {
+    controls: {
+      mouseViewMode: data.settings.mouseViewMode,
+      dragSpeed: CAMERA_DRAG_SPEED,
+      inertiaDamping: CAMERA_INERTIA,
+      scrollLocked: useSmartScroll
+    }
+  });
+  window.viewer = viewer;
+
+  // Умный скролл в iframe и защита от прокрутки страницы при тач-жестах
+  if (useSmartScroll) {
+    var scrollHintEl = document.getElementById('iframe-scroll-hint');
+    var scrollHintTimer = null;
+    viewer.addEventListener('scrollBlocked', function() {
+      if (!scrollHintEl) return;
+      scrollHintEl.classList.add('is-visible');
+      clearTimeout(scrollHintTimer);
+      scrollHintTimer = setTimeout(function() {
+        scrollHintEl.classList.remove('is-visible');
+      }, 1800);
+    });
+    var unlockScroll = function() {
+      viewer.setScrollLocked(false);
+      if (scrollHintEl) scrollHintEl.classList.remove('is-visible');
+    };
+    panoElement.addEventListener('pointerdown', unlockScroll);
+    window.addEventListener('blur', function() {
+      viewer.setScrollLocked(true);
+    });
+  }
+  var historyGuardArmed = false;
+
+  var armHistoryGuard = function() {
+    if (historyGuardArmed || isInIframe || !window.history || !window.history.pushState) return;
+    historyGuardArmed = true;
+    try {
+      window.history.pushState({ wolftourGuard: true }, '', window.location.href);
+      window.addEventListener('popstate', function() {
+        window.history.pushState({ wolftourGuard: true }, '', window.location.href);
+      });
+    } catch (e) {}
+  };
+
+  window.addEventListener('touchstart', function(e) {
+    armHistoryGuard();
+    // Не вызываем preventDefault() в touchstart — в Chrome на iOS это передаёт свайп браузеру
+  }, { passive: true, capture: true });
+
+  window.addEventListener('touchmove', function(e) {
+    if (e.target && e.target.closest('#sceneList')) {
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+
+
+  // Создание сцен (preview.jpg грузится сразу только для стартовой сцены, остальные — в фоне)
+  var activeTilesBase = (data && data.tilesUrl) ? data.tilesUrl : TILES_URL;
+  var scenes = data.scenes.map(function(sceneData, idx) {
+    var urlPrefix = activeTilesBase.replace(/\/+$/, '');
+    var ext = (data.settings && data.settings.tileFormat) ? data.settings.tileFormat : "jpg";
+    var source = WolfTour.ImageUrlSource.fromString(
+      urlPrefix + "/" + sceneData.id + "/{z}/{f}/{y}/{x}." + ext,
+      { cubeMapPreviewUrl: urlPrefix + "/" + sceneData.id + "/preview." + ext }
+    );
+
+    var geometry = new WolfTour.CubeGeometry(sceneData.levels);
+
+    var limiter = WolfTour.RectilinearView.limit.traditional(
+      sceneData.faceSize * 2,
+      125 * Math.PI / 180,
+      140 * Math.PI / 180
+    );
+
+    var view = new WolfTour.RectilinearView(sceneData.initialViewParameters, limiter);
+
+    var isInitial = (idx === START_SCENE_INDEX) || (idx === 0 && !data.scenes[START_SCENE_INDEX]);
+    var scene = viewer.createScene({
+      source: source,
+      geometry: geometry,
+      view: view,
+      pinFirstLevel: isInitial
+    });
+
+    if (!isInitial) {
+      setTimeout(function() {
+        var z0 = geometry.levelTiles(0);
+        for (var k = 0; k < z0.length; k++) viewer._texMgr.get(scene._uid, source, z0[k]);
+      }, 1500 + idx * 250);
+    }
+
+    // Создание стрелок перехода
+    if (sceneData.linkHotspots) {
+      sceneData.linkHotspots.forEach(function(hotspot) {
+        var element = createLinkHotspotElement(hotspot);
+        scene.hotspotContainer().createHotspot(element, { yaw: hotspot.yaw, pitch: hotspot.pitch });
+      });
+    }
+
+    // Создание информационных значков
+    if (sceneData.infoHotspots) {
+      sceneData.infoHotspots.forEach(function(infoSpot) {
+        var infoEl = createInfoHotspotElement(infoSpot);
+        scene.hotspotContainer().createHotspot(infoEl, { yaw: infoSpot.yaw, pitch: infoSpot.pitch });
+      });
+    }
+
+    return {
+      data: sceneData,
+      scene: scene,
+      view: view
+    };
+  });
+  // Предзагрузка z=1 только при наведении мыши на ПК (не нагружает iOS и память)
+  var hoverPrefetched = {};
+  function prefetchOnHover(e, targetId) {
+    if (e && e.pointerType && e.pointerType !== 'mouse') return;
+    if (document.body.classList.contains('mobile')) return;
+    var wrap = findSceneById(targetId);
+    if (!wrap) return;
+    var targetWrap = isSliderModeActive ? getScenePair(wrap).base : resolveSceneVariant(wrap);
+    if (!targetWrap || !targetWrap.scene || typeof targetWrap.scene.prefetchLevel !== 'function') return;
+    if (hoverPrefetched[targetWrap.data.id]) return;
+    hoverPrefetched[targetWrap.data.id] = true;
+    targetWrap.scene.prefetchLevel(1);
+  }
+
+  // Меню списка квартир
+  if (sceneListToggleElement && sceneListElement) {
+    sceneListToggleElement.addEventListener('click', function() {
+      sceneListElement.classList.toggle('enabled');
+      sceneListToggleElement.classList.toggle('enabled');
+    });
+  }
+
+  function hideSceneList() {
+    if (sceneListElement) sceneListElement.classList.remove('enabled');
+    if (sceneListToggleElement) sceneListToggleElement.classList.remove('enabled');
+  }
+
+  // Поиск парной сцены (с ремонтом или без)
+  function resolveSceneVariant(scene) {
+    if (!scene) return scene;
+
+    var currentName = scene.data.name;
+    var targetName = null;
+
+    if (isWhiteStyle && !currentName.endsWith('_REPAIR')) {
+      targetName = currentName + '_REPAIR';
+    } else if (!isWhiteStyle && currentName.endsWith('_REPAIR')) {
+      targetName = currentName.replace('_REPAIR', '');
+    }
+
+    if (targetName) {
+      for (var i = 0; i < scenes.length; i++) {
+        if (scenes[i].data.name === targetName) {
+          return scenes[i];
+        }
+      }
+    }
+
+    return scene;
+  }
+
+  // Поиск пары сцен (базовая + _REPAIR) по имени
+  function getScenePair(scene) {
+    if (!scene) return { base: null, repair: null };
+    var baseName = scene.data.name.replace('_REPAIR', '');
+    var baseSc = null, repairSc = null;
+    for (var i = 0; i < scenes.length; i++) {
+      if (scenes[i].data.name === baseName) baseSc = scenes[i];
+      if (scenes[i].data.name === baseName + '_REPAIR') repairSc = scenes[i];
+    }
+    return { base: baseSc || scene, repair: repairSc };
+  }
+
+  var isSliderModeActive = Boolean(ENABLE_REPAIR_SWITCH && REPAIR_COMPARE_MODE === 'slider');
+  var currentSplitRatio = 0.5;
+
+  // Переключение сцен
+  function switchScene(scene, keepViewAngle) {
+    if (!scene) return;
+
+    var pair = getScenePair(scene);
+    var finalScene = isSliderModeActive ? pair.base : resolveSceneVariant(scene);
+    var compareTarget = (isSliderModeActive && pair.repair && pair.repair !== finalScene) ? pair.repair : null;
+    var currentView = viewer.view();
+
+    if (keepViewAngle && currentView && finalScene.view) {
+      finalScene.view.setParameters({
+        yaw: currentView.yaw(),
+        pitch: currentView.pitch(),
+        fov: currentView.fov()
+      });
+    } else if (!keepViewAngle && finalScene.data && finalScene.data.initialViewParameters && finalScene.view) {
+      finalScene.view.setParameters(finalScene.data.initialViewParameters);
+    }
+
+    finalScene.scene.switchTo();
+    if (viewer.setCompareScene) {
+      viewer.setCompareScene(compareTarget ? compareTarget.scene : null, currentSplitRatio);
+    }
+    syncRadarAngle(finalScene.view);
+
+    if (sceneNameElement) {
+      sceneNameElement.textContent = APARTMENT_TITLE;
+    }
+
+    syncMiniMapForScene(finalScene.data, true);
+  }
+
+  // Система этажей и умного перетаскивания мини-карты
+  var pointsContainer = document.getElementById('mini-map-points');
+  var floorsBarEl = document.getElementById('mini-map-floors');
+  var mapViewportEl = document.getElementById('mini-map-viewport');
+  var mapInnerEl = document.getElementById('mini-map-inner');
+  var mapPanX = 0, mapPanY = 0;
+
+  var floorsList = (Array.isArray(data.floors) && data.floors.length)
+    ? data.floors
+    : [{ id: '1', name: '1 этаж', image: 'img/plan.jpg' }];
+  var activeFloorId = floorsList.at(0).id;
+  var currentActiveSceneData = null;
+
+  function centerMapOnActivePoint() {
+    updateMapPannableState();
+    if (!mapViewportEl || !mapInnerEl || !mapInnerEl.classList.contains('is-pannable')) return;
+    if (!currentActiveSceneData || !currentActiveSceneData.mapCoords) return;
+    var pctX = parseFloat(currentActiveSceneData.mapCoords.left) / 100;
+    var pctY = parseFloat(currentActiveSceneData.mapCoords.top) / 100;
+    if (isNaN(pctX) || isNaN(pctY)) return;
+    var targetX = (mapViewportEl.clientWidth * 0.5) - (mapInnerEl.offsetWidth * pctX);
+    var targetY = (mapViewportEl.clientHeight * 0.5) - (mapInnerEl.offsetHeight * pctY);
+    var minX = Math.min(0, mapViewportEl.clientWidth - mapInnerEl.offsetWidth);
+    var minY = Math.min(0, mapViewportEl.clientHeight - mapInnerEl.offsetHeight);
+    mapPanX = Math.max(minX, Math.min(0, targetX));
+    mapPanY = Math.max(minY, Math.min(0, targetY));
+    mapInnerEl.style.transform = 'translate3d(' + mapPanX + 'px, ' + mapPanY + 'px, 0px)';
+  }
+
+  function resetMapPan() {
+    mapPanX = 0;
+    mapPanY = 0;
+    if (mapInnerEl) mapInnerEl.style.transform = 'translate3d(0px, 0px, 0px)';
+    centerMapOnActivePoint();
+  }
+
+  function updateMapPannableState() {
+    if (!mapViewportEl || !mapInnerEl) return;
+    var overflowX = mapInnerEl.offsetWidth - mapViewportEl.clientWidth;
+    var overflowY = mapInnerEl.offsetHeight - mapViewportEl.clientHeight;
+    var canPan = overflowX > 2 || overflowY > 2;
+    mapInnerEl.classList.toggle('is-pannable', canPan);
+    if (!canPan && (mapPanX !== 0 || mapPanY !== 0)) {
+      mapPanX = 0;
+      mapPanY = 0;
+      mapInnerEl.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+  }
+
+  if (mapViewportEl && mapInnerEl) {
+    var isPanningMap = false, panStartX = 0, panStartY = 0, panMoved = false;
+    mapInnerEl.addEventListener('pointerdown', function(e) {
+      if (!mapInnerEl.classList.contains('is-pannable')) return;
+      if (e.target && e.target.closest('.map-nav-point')) return;
+      isPanningMap = true;
+      panMoved = false;
+      panStartX = e.clientX - mapPanX;
+      panStartY = e.clientY - mapPanY;
+      mapInnerEl.classList.add('is-panning');
+      mapInnerEl.setPointerCapture(e.pointerId);
+    });
+    mapInnerEl.addEventListener('pointermove', function(e) {
+      if (!isPanningMap) return;
+      var nx = e.clientX - panStartX;
+      var ny = e.clientY - panStartY;
+      if (Math.abs(nx - mapPanX) > 3 || Math.abs(ny - mapPanY) > 3) panMoved = true;
+      var minX = Math.min(0, mapViewportEl.clientWidth - mapInnerEl.offsetWidth);
+      var minY = Math.min(0, mapViewportEl.clientHeight - mapInnerEl.offsetHeight);
+      mapPanX = Math.max(minX, Math.min(0, nx));
+      mapPanY = Math.max(minY, Math.min(0, ny));
+      mapInnerEl.style.transform = 'translate3d(' + mapPanX + 'px, ' + mapPanY + 'px, 0px)';
+    });
+    var stopMapPan = function() {
+      if (!isPanningMap) return;
+      isPanningMap = false;
+      mapInnerEl.classList.remove('is-panning');
+    };
+    mapInnerEl.addEventListener('pointerup', stopMapPan);
+    mapInnerEl.addEventListener('pointercancel', stopMapPan);
+    window.addEventListener('resize', updateMapPannableState);
+  }
+  window._syncMiniMapPannable = updateMapPannableState;
+
+  function getFloorPlanBase(floorObj) {
+    var rawImg = (floorObj && floorObj.image) ? floorObj.image : 'img/plan.jpg';
+    var clean = rawImg.replace(/^img\//i, '').replace(/\.(jpg|jpeg|png|webp)$/i, '');
+    return isWhiteStyle ? (clean + '_REPAIR') : clean;
+  }
+
+  function renderFloorPoints(floorId) {
+    if (!pointsContainer || !data.scenes) return;
+    pointsContainer.innerHTML = '';
+    data.scenes.forEach(function(sceneData) {
+      if (sceneData.name && sceneData.name.endsWith('_REPAIR')) return;
+      var scFloor = (sceneData.mapCoords && sceneData.mapCoords.floorId) ? String(sceneData.mapCoords.floorId) : floorsList.at(0).id;
+      if (scFloor !== String(floorId)) return;
+
+      if (sceneData.mapCoords && sceneData.mapCoords.left && sceneData.mapCoords.top) {
+        var pointEl = document.createElement('div');
+        pointEl.classList.add('map-nav-point');
+        pointEl.setAttribute('data-scene-id', sceneData.id);
+        pointEl.style.left = sceneData.mapCoords.left;
+        pointEl.style.top = sceneData.mapCoords.top;
+        pointEl.addEventListener('pointerenter', function(event) { prefetchOnHover(event, sceneData.id); });
+
+        pointEl.addEventListener('click', function(event) {
+          event.stopPropagation();
+          var targetScene = findSceneById(sceneData.id);
+          if (targetScene) {
+            switchScene(targetScene, KEEP_VIEW_ANGLE);
+            if (document.body.classList.contains('mobile')) {
+              var mapWrap = document.getElementById('mini-map-wrapper');
+              var mapBtn = document.getElementById('mini-map-toggle-btn');
+              if (mapWrap) mapWrap.classList.remove('active-state');
+              if (mapBtn) mapBtn.classList.remove('hidden-state');
+            }
+          }
+        });
+
+        pointsContainer.appendChild(pointEl);
+      }
+    });
+  }
+
+  function selectMapFloor(floorId, animateDot) {
+    activeFloorId = String(floorId);
+    var floorObj = floorsList.find(function(f) { return String(f.id) === activeFloorId; }) || floorsList.at(0);
+    if (floorsBarEl) {
+      if (floorsList.length > 1) {
+        floorsBarEl.classList.remove('is-hidden');
+        floorsBarEl.innerHTML = '';
+        floorsList.forEach(function(fl) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'map-floor-btn' + (String(fl.id) === activeFloorId ? ' is-active' : '');
+          b.textContent = fl.name || (fl.id + ' этаж');
+          b.addEventListener('click', function(e) {
+            e.stopPropagation();
+            selectMapFloor(fl.id, false);
+          });
+          floorsBarEl.appendChild(b);
+        });
+      } else {
+        floorsBarEl.classList.add('is-hidden');
+      }
+    }
+    if (typeof setMiniMapPlan === 'function') {
+      setMiniMapPlan(getFloorPlanBase(floorObj));
+    }
+    renderFloorPoints(activeFloorId);
+    resetMapPan();
+
+    var mapDot = document.getElementById('mini-map-dot');
+    if (mapDot && currentActiveSceneData && currentActiveSceneData.mapCoords) {
+      var dotFloor = currentActiveSceneData.mapCoords.floorId ? String(currentActiveSceneData.mapCoords.floorId) : floorsList.at(0).id;
+      if (dotFloor !== activeFloorId) {
+        mapDot.style.display = 'none';
+      } else {
+        mapDot.style.display = 'block';
+        if (animateDot) {
+          clearTimeout(mapDot._moveTimer);
+          clearTimeout(mapDot._showTimer);
+          mapDot.classList.add('switching');
+          mapDot._moveTimer = setTimeout(function() {
+            mapDot.style.left = currentActiveSceneData.mapCoords.left;
+            mapDot.style.top = currentActiveSceneData.mapCoords.top;
+          }, 150);
+          mapDot._showTimer = setTimeout(function() {
+            mapDot.classList.remove('switching');
+          }, 300);
+        } else {
+          mapDot.style.left = currentActiveSceneData.mapCoords.left;
+          mapDot.style.top = currentActiveSceneData.mapCoords.top;
+        }
+      }
+    }
+  }
+
+  function syncMiniMapForScene(scData, animateDot) {
+    currentActiveSceneData = scData;
+    var targetFloor = (scData && scData.mapCoords && scData.mapCoords.floorId)
+      ? String(scData.mapCoords.floorId)
+      : floorsList.at(0).id;
+    selectMapFloor(targetFloor, animateDot);
+  }
+
+  // Создание элемента стрелки перехода
+  function createLinkHotspotElement(hotspot) {
+    var wrapper = document.createElement('div');
+    wrapper.classList.add('hotspot', 'link-hotspot');
+
+    var icon = document.createElement('img');
+    icon.src = 'img/link.png';
+    icon.classList.add('link-hotspot-icon');
+    icon.style.transform = 'rotate(' + hotspot.rotation + 'rad)';
+
+    wrapper.addEventListener('pointerenter', function(event) { prefetchOnHover(event, hotspot.target); });
+    wrapper.addEventListener('click', function() {
+      switchScene(findSceneById(hotspot.target), KEEP_VIEW_ANGLE);
+    });
+
+    stopTouchAndScrollEventPropagation(wrapper);
+    wrapper.appendChild(icon);
+
+    return wrapper;
+  }
+
+  // Создание элемента информационного значка
+  function createInfoHotspotElement(spot) {
+    var wrapper = document.createElement('div');
+    wrapper.classList.add('hotspot', 'info-hotspot');
+
+    var icon = document.createElement('img');
+    icon.src = spot.icon || 'img/info.png';
+    icon.alt = spot.title || 'Информация';
+    icon.classList.add('info-hotspot-icon');
+    wrapper.appendChild(icon);
+
+    if (spot.openMode === 'link') {
+      if (spot.title) {
+        var tag = document.createElement('div');
+        tag.classList.add('info-hotspot-tag');
+        tag.textContent = spot.title;
+        wrapper.appendChild(tag);
+      }
+      wrapper.addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (spot.url) window.open(spot.url, '_blank', 'noopener,noreferrer');
+      });
+    } else {
+      var card = document.createElement('div');
+      card.classList.add('info-hotspot-card');
+
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.classList.add('info-hotspot-close');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        wrapper.classList.remove('is-open');
+      });
+      card.appendChild(closeBtn);
+
+      if (spot.title) {
+        var titleEl = document.createElement('div');
+        titleEl.classList.add('info-hotspot-title');
+        titleEl.textContent = spot.title;
+        card.appendChild(titleEl);
+      }
+      if (spot.text) {
+        var textEl = document.createElement('div');
+        textEl.classList.add('info-hotspot-text');
+        textEl.textContent = spot.text;
+        card.appendChild(textEl);
+      }
+      if (spot.url) {
+        var linkEl = document.createElement('a');
+        linkEl.href = spot.url;
+        linkEl.target = '_blank';
+        linkEl.rel = 'noopener noreferrer';
+        linkEl.classList.add('info-hotspot-btn');
+        linkEl.textContent = spot.linkText || 'Подробнее';
+        card.appendChild(linkEl);
+      }
+
+      wrapper.appendChild(card);
+
+      icon.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var wasOpen = wrapper.classList.contains('is-open');
+        document.querySelectorAll('.info-hotspot.is-open').forEach(function(el) {
+          el.classList.remove('is-open');
+        });
+        if (!wasOpen) wrapper.classList.add('is-open');
+      });
+    }
+
+    stopTouchAndScrollEventPropagation(wrapper);
+    return wrapper;
+  }
+
+  function stopTouchAndScrollEventPropagation(element) {
+    var eventList = ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'wheel', 'mousewheel'];
+    for (var i = 0; i < eventList.length; i++) {
+      element.addEventListener(eventList[i], function(event) {
+        event.stopPropagation();
+      }, { passive: true });
+    }
+  }
+
+  function findSceneById(id) {
+    for (var i = 0; i < scenes.length; i++) {
+      if (scenes[i].data.id === id) {
+        return scenes[i];
+      }
+    }
+    return null;
+  }
+  // Запуск стартовой сцены с проверкой границ массива
+  var baseStartScene = scenes[START_SCENE_INDEX] || scenes[0];
+  var startPair = getScenePair(baseStartScene);
+  var startScene = isSliderModeActive ? startPair.base : resolveSceneVariant(baseStartScene);
+
+  if (startScene) {
+    startScene.scene.switchTo();
+    if (isSliderModeActive && startPair.repair && startPair.repair !== startScene && viewer.setCompareScene) {
+      viewer.setCompareScene(startPair.repair.scene, currentSplitRatio);
+    }
+    if (sceneNameElement) {
+      sceneNameElement.textContent = APARTMENT_TITLE;
+    }
+
+ if (startScene && startScene.data) {
+   syncMiniMapForScene(startScene.data, false);
+ }
+  }
+  hideSceneList();
+
+  // Стартовая подсказка управления туром
+  var startControlsHint = document.getElementById('start-controls-hint');
+  var startControlsOkBtn = document.getElementById('start-controls-ok-btn');
+  if (startControlsHint && ENABLE_START_HINT) {
+    var dismissStartHint = function(e) {
+      if (e) e.stopPropagation();
+      startControlsHint.classList.remove('is-visible');
+    };
+    requestAnimationFrame(function() {
+      requestAnimationFrame(function() {
+        startControlsHint.classList.add('is-visible');
+      });
+    });
+    if (startControlsOkBtn) {
+      startControlsOkBtn.addEventListener('click', dismissStartHint, { once: true });
+    }
+  }
+
+  // Логика сравнения отделки: Шторка (slider) или iOS-тумблер (switch)
+  var switchWrapper = document.querySelector('.ios-switch-wrapper');
+  var finishToggleInput = document.getElementById('finish-variant-toggle-btn');
+  var mapImageEl = document.getElementById('mini-map-img');
+  var hintBox = document.getElementById('finish-variant-hint');
+  var compareSliderEl = document.getElementById('repair-compare-slider');
+  var compareHandleEl = document.getElementById('repair-compare-handle');
+
+  var resolvedPlanUrls = {};
+  var activePlanBase = '';
+  function setMiniMapPlan(baseName) {
+    if (!mapImageEl || activePlanBase === baseName) return;
+    activePlanBase = baseName;
+    if (resolvedPlanUrls[baseName]) {
+      mapImageEl.src = resolvedPlanUrls[baseName];
+      return;
+    }
+    var exts = ['webp', 'png', 'jpg'];
+    var idx = 0;
+    function tryNext() {
+      if (idx >= exts.length) return;
+      var candidate = 'img/' + baseName + '.' + exts[idx++];
+      var probe = new Image();
+   probe.onload = function() {
+     resolvedPlanUrls[baseName] = candidate;
+     if (activePlanBase === baseName) {
+       mapImageEl.src = candidate;
+       setTimeout(centerMapOnActivePoint, 30);
+     }
+   };
+      probe.onerror = tryNext;
+      probe.src = candidate;
+    }
+    tryNext();
+  }
+
+  if (!ENABLE_REPAIR_SWITCH) {
+    if (switchWrapper) switchWrapper.style.display = 'none';
+    if (hintBox) hintBox.style.display = 'none';
+    if (compareSliderEl) compareSliderEl.classList.add('is-hidden');
+    setMiniMapPlan('plan');
+  } else if (isSliderModeActive) {
+    if (switchWrapper) switchWrapper.style.display = 'none';
+    if (hintBox) hintBox.style.display = 'none';
+    setMiniMapPlan('plan_REPAIR');
+    if (compareSliderEl && compareHandleEl) {
+      compareSliderEl.classList.remove('is-hidden');
+      compareSliderEl.classList.add('is-pulsing');
+      compareSliderEl.style.left = (currentSplitRatio * 100) + '%';
+
+      var draggingSlider = false;
+      var demoAnimId = null;
+
+      var applySplitRatio = function(ratio) {
+        currentSplitRatio = Math.max(0, Math.min(1, ratio));
+        compareSliderEl.style.left = (currentSplitRatio * 100).toFixed(2) + '%';
+        if (viewer.setSplitRatio) viewer.setSplitRatio(currentSplitRatio);
+
+     var curFl = floorsList.find(function(f) { return String(f.id) === activeFloorId; }) || floorsList.at(0);
+     var flBase = ((curFl && curFl.image) ? curFl.image : 'img/plan.jpg').replace(/^img\//i, '').replace(/\.(jpg|jpeg|png|webp)$/i, '');
+     setMiniMapPlan(currentSplitRatio > 0.5 ? flBase : (flBase + '_REPAIR'));
+      };
+
+      var updateSliderByClientX = function(clientX) {
+        var rect = panoElement.getBoundingClientRect();
+        applySplitRatio((clientX - rect.left) / Math.max(1, rect.width));
+      };
+
+      var playSliderDemo = function() {
+        if (draggingSlider) return;
+        var duration = 4500;
+        var amplitude = 0.33; // ±22% от центра (от 28% до 72%)
+        var startTs = null;
+        var step = function(ts) {
+          if (draggingSlider) return;
+          if (!startTs) startTs = ts;
+          var t = Math.min(1, (ts - startTs) / duration);
+          // Полный период синуса: влево -> вправо -> возврат в центр (0.5)
+          var offset = -Math.sin(t * Math.PI * 2) * amplitude * Math.sin(t * Math.PI);
+          applySplitRatio(0.5 + offset);
+          if (t < 1) {
+            demoAnimId = requestAnimationFrame(step);
+          } else {
+            applySplitRatio(0.5);
+            demoAnimId = null;
+          }
+        };
+        demoAnimId = requestAnimationFrame(step);
+      };
+
+      if (startControlsHint && ENABLE_START_HINT && startControlsOkBtn) {
+        startControlsOkBtn.addEventListener('click', function() {
+          setTimeout(playSliderDemo, 200);
+        }, { once: true });
+      } else {
+        setTimeout(playSliderDemo, 500);
+      }
+
+      compareHandleEl.addEventListener('touchstart', function(e) {
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+      compareHandleEl.addEventListener('touchmove', function(e) {
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      compareHandleEl.addEventListener('pointerdown', function(e) {
+        e.stopPropagation();
+        if (e.cancelable) e.preventDefault();
+        if (demoAnimId) {
+          cancelAnimationFrame(demoAnimId);
+          demoAnimId = null;
+        }
+        draggingSlider = true;
+        compareSliderEl.classList.remove('is-pulsing');
+        compareSliderEl.classList.add('is-dragging');
+        compareHandleEl.setPointerCapture(e.pointerId);
+      });
+      compareHandleEl.addEventListener('pointermove', function(e) {
+        if (!draggingSlider) return;
+        e.stopPropagation();
+        updateSliderByClientX(e.clientX);
+      });
+      var endSliderDrag = function(e) {
+        if (!draggingSlider) return;
+        draggingSlider = false;
+        compareSliderEl.classList.remove('is-dragging');
+      };
+      compareHandleEl.addEventListener('pointerup', endSliderDrag);
+      compareHandleEl.addEventListener('pointercancel', endSliderDrag);
+
+      window._wolfAnimateSliderToZero = function() {
+        if (demoAnimId) {
+          cancelAnimationFrame(demoAnimId);
+          demoAnimId = null;
+        }
+        compareSliderEl.classList.remove('is-pulsing');
+        var startRatio = currentSplitRatio;
+        if (startRatio <= 0.005) {
+          applySplitRatio(0);
+          return;
+        }
+        var t0 = null;
+        var anim = function(ts) {
+          if (draggingSlider) return;
+          if (!t0) t0 = ts;
+          var p = Math.min(1, (ts - t0) / 650);
+          var ease = 1 - Math.pow(1 - p, 3);
+          applySplitRatio(startRatio * (1 - ease));
+          if (p < 1) requestAnimationFrame(anim);
+        };
+        requestAnimationFrame(anim);
+      };
+    }
+  } else {
+    var syncInterfaceStyle = function() {
+      if (!finishToggleInput) return;
+      finishToggleInput.checked = isWhiteStyle;
+   selectMapFloor(activeFloorId, false);
+    };
+
+    syncInterfaceStyle();
+
+    if (finishToggleInput) {
+      if (hintBox && !ENABLE_SWITCH_HINT) {
+        hintBox.style.display = 'none';
+      } else if (hintBox && !finishToggleInput.checked) {
+        requestAnimationFrame(function() {
+          requestAnimationFrame(function() {
+            if (!finishToggleInput.checked && !hintBox.classList.contains('is-dismissed')) {
+              hintBox.classList.add('is-visible');
+            }
+          });
+        });
+      }
+
+      finishToggleInput.addEventListener('change', function(event) {
+        event.stopPropagation();
+
+        isWhiteStyle = this.checked;
+
+        if (hintBox && !hintBox.classList.contains('is-dismissed')) {
+          hintBox.classList.remove('is-visible');
+          hintBox.classList.add('is-dismissed');
+        }
+
+        syncInterfaceStyle();
+
+        var currentScene = viewer.scene();
+        if (currentScene) {
+          for (var i = 0; i < scenes.length; i++) {
+            if (scenes[i].scene === currentScene) {
+              switchScene(scenes[i], true);
+              break;
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // Вращение луча радара на мини-карте
+  function syncRadarAngle(viewObj) {
+    var mapDot = document.getElementById('mini-map-dot');
+    if (!mapDot || !viewObj) return;
+    var degrees = viewObj.yaw() * (180 / Math.PI);
+    mapDot.style.transform = 'translate(-50%, -50%) rotate(' + (degrees + RADAR_ANGLE_OFFSET) + 'deg)';
+  }
+
+  viewer.addEventListener('viewChange', function() {
+    var currentScene = viewer.scene();
+    if (currentScene) syncRadarAngle(currentScene.view());
+  });
+
+  if (startScene && startScene.view) {
+    syncRadarAngle(startScene.view);
+  }
+
+  var mapHintBox = document.getElementById('mini-map-hint');
+
+  if (!ENABLE_MINIMAP) {
+    var btnMap = document.getElementById('mini-map-toggle-btn');
+    var wrapMap = document.getElementById('mini-map-wrapper');
+    if (btnMap) btnMap.style.display = 'none';
+    if (wrapMap) wrapMap.style.display = 'none';
+    if (mapHintBox) mapHintBox.style.display = 'none';
+  }
+
+  // Сворачивание и разворачивание мини-карты
+  var mapOpenBtn = document.getElementById('mini-map-toggle-btn');
+  var mapWrapper = document.getElementById('mini-map-wrapper');
+  var mapCloseBtn = document.getElementById('mini-map-close-btn');
+
+  if (mapOpenBtn && mapWrapper && mapCloseBtn) {
+    var isUiPreview = window.location.search.indexOf('uiPreview=1') !== -1;
+    var isMobileDevice = document.body.classList.contains('mobile');
+    var shouldOpenMap = isUiPreview || (ENABLE_MINIMAP && (isMobileDevice ? MINIMAP_OPEN_MOBILE : MINIMAP_OPEN_DESKTOP));
+    if (shouldOpenMap || !ENABLE_MINIMAP_HINT) {
+      if (shouldOpenMap) {
+        mapOpenBtn.classList.add('hidden-state');
+        mapWrapper.classList.add('active-state');
+        setTimeout(centerMapOnActivePoint, 30);
+      }
+      if (mapHintBox) mapHintBox.style.display = 'none';
+    } else if (ENABLE_MINIMAP && mapHintBox) {
+      requestAnimationFrame(function() {
+        requestAnimationFrame(function() {
+          if (!mapHintBox.classList.contains('is-dismissed')) {
+            mapHintBox.classList.add('is-visible');
+          }
+        });
+      });
+    }
+
+ mapOpenBtn.addEventListener('click', function(event) {
+   event.stopPropagation();
+   mapOpenBtn.classList.add('hidden-state');
+   mapWrapper.classList.add('active-state');
+   setTimeout(centerMapOnActivePoint, 20);
+      if (mapHintBox && !mapHintBox.classList.contains('is-dismissed')) {
+        mapHintBox.classList.remove('is-visible');
+        mapHintBox.classList.add('is-dismissed');
+      }
+    });
+
+    mapCloseBtn.addEventListener('click', function(event) {
+      event.stopPropagation();
+      mapWrapper.classList.remove('active-state');
+      mapOpenBtn.classList.remove('hidden-state');
+    });
+  }
+
+  // Полноэкранный режим (отображается только при встраивании тура через iframe на сайт)
+  var fsBtn = document.getElementById('fullscreen-toggle-btn');
+  if (fsBtn) {
+    if (!ENABLE_FULLSCREEN || !isInIframe) {
+      fsBtn.classList.add('is-hidden');
+    } else {
+      fsBtn.classList.remove('is-hidden');
+      var isPseudoFs = false;
+      var syncFsState = function() {
+        var active = Boolean(document.fullscreenElement || document.webkitFullscreenElement || isPseudoFs);
+        fsBtn.classList.toggle('is-fullscreen', active);
+        fsBtn.title = active ? 'Свернуть из полного экрана' : 'На полный экран';
+      };
+      var togglePseudoFs = function(forceState) {
+        isPseudoFs = typeof forceState === 'boolean' ? forceState : !isPseudoFs;
+        syncFsState();
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'wolftour:fullscreen', active: isPseudoFs }, '*');
+        }
+      };
+      fsBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var docEl = document.documentElement;
+        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+          var exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) exit.call(document).catch(function() { togglePseudoFs(false); });
+        } else if (isPseudoFs) {
+          togglePseudoFs(false);
+        } else {
+          var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+          if (req) {
+            req.call(docEl).catch(function() { togglePseudoFs(true); });
+          } else {
+            togglePseudoFs(true);
+          }
+        }
+      });
+      document.addEventListener('fullscreenchange', syncFsState);
+      document.addEventListener('webkitfullscreenchange', syncFsState);
+    }
+  }
+
+  // Гироскоп с привязкой к точке старта (управляется через ENABLE_GYROSCOPE)
+  var gyroBtn = document.getElementById('gyroscope-toggle-btn');
+  if (gyroBtn) {
+    var gyroSupported = WolfTour.GyroscopeController && WolfTour.GyroscopeController.isSupported();
+    if (!ENABLE_GYROSCOPE || !gyroSupported) {
+      gyroBtn.classList.add('is-hidden');
+    } else {
+      gyroBtn.classList.remove('is-hidden');
+      var gyroCtrl = viewer.gyroscope();
+      gyroCtrl.addEventListener('change', function(active) {
+        gyroBtn.classList.toggle('is-active', active);
+        gyroBtn.title = active ? 'Выключить гироскоп' : 'Управление гироскопом';
+      });
+      gyroBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        gyroCtrl.toggle().then(function(ok) {
+          if (!ok) {
+            alert('Разрешите доступ к датчикам движения в настройках браузера (работает только по HTTPS).');
+          }
+        });
+      });
+    }
+  }
+
+  var forceRepairModeForAuto = function() {
+    var hasRepair = scenes.some(function(s) { return /_REPAIR$/i.test(s.data.name || ''); });
+    if (!hasRepair || !ENABLE_REPAIR_SWITCH) return;
+    if (isSliderModeActive) {
+      if (typeof window._wolfAnimateSliderToZero === 'function') window._wolfAnimateSliderToZero();
+    } else if (!isWhiteStyle) {
+      isWhiteStyle = true;
+      if (finishToggleInput) finishToggleInput.checked = true;
+      if (hintBox && !hintBox.classList.contains('is-dismissed')) {
+        hintBox.classList.remove('is-visible');
+        hintBox.classList.add('is-dismissed');
+      }
+      if (typeof setMiniMapPlan === 'function') setMiniMapPlan('plan_REPAIR');
+      var curRaw = viewer.scene();
+      for (var i = 0; i < scenes.length; i++) {
+        if (scenes.at(i).scene === curRaw) { switchScene(scenes.at(i), true); break; }
+      }
+    }
+  };
+
+  var isAutoGuideRunning = false;
+  var agWrap = document.getElementById('audio-guide-controls');
+  var agBtn = document.getElementById('audio-guide-btn');
+  var agBtnLabel = document.getElementById('audio-guide-btn-label');
+  var agTextBtn = document.getElementById('audio-guide-text-btn');
+  var agSubBox = document.getElementById('audio-guide-subtitles');
+  var agLockEl = document.getElementById('guide-screen-lock');
+
+  if (agWrap && agBtn) {
+    if (!ENABLE_AUDIO_GUIDE) {
+      agWrap.classList.add('is-hidden');
+    } else {
+      agWrap.classList.remove('is-hidden');
+      if ((fsBtn && !fsBtn.classList.contains('is-hidden')) || (gyroBtn && !gyroBtn.classList.contains('is-hidden'))) {
+        agWrap.classList.add('has-side-btn');
+      }
+
+      var agPlayer = new Audio();
+      agPlayer.preload = 'auto';
+      var agShowText = false;
+      var agWelcomePlayed = false;
+      var agGoodbyePlayed = false;
+      var agStepTimer = null;
+      var agCamRaf = null;
+      var agBlobCache = {};
+      var agPreloadStarted = false;
+      var agKeepAliveCtx = null;
+
+      var startAudioKeepAlive = function() {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!agKeepAliveCtx) {
+            agKeepAliveCtx = new Ctx();
+            var osc = agKeepAliveCtx.createOscillator();
+            var gain = agKeepAliveCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 40;
+            gain.gain.value = 0.0001;
+            osc.connect(gain);
+            gain.connect(agKeepAliveCtx.destination);
+            osc.start();
+          }
+          if (agKeepAliveCtx.state === 'suspended') {
+            agKeepAliveCtx.resume();
+          }
+        } catch (e) {}
+      };
+
+      var stopAudioKeepAlive = function() {
+        try {
+          if (agKeepAliveCtx && agKeepAliveCtx.state === 'running') {
+            agKeepAliveCtx.suspend();
+          }
+        } catch (e) {}
+      };
+
+      var getCachedAudioUrl = function(src) {
+        return (src && agBlobCache[src]) ? agBlobCache[src] : src;
+      };
+
+      var preloadAllGuideAudio = function() {
+        if (agPreloadStarted) return;
+        agPreloadStarted = true;
+        var urls = [];
+        var addUrl = function(u) {
+          if (u && urls.indexOf(u) === -1) urls.push(u);
+        };
+        addUrl(data.audioWelcome);
+        addUrl(data.audioGoodbye);
+        (data.audioGuideRoute || []).forEach(function(st) {
+          addUrl(st.audio);
+          (st.views || []).forEach(function(v) { addUrl(v.audio); });
+        });
+        urls.forEach(function(u) {
+          fetch(u).then(function(r) {
+            return r.ok ? r.blob() : null;
+          }).then(function(blob) {
+            if (blob) agBlobCache[u] = URL.createObjectURL(blob);
+          }).catch(function() {});
+        });
+      };
+
+      var findRouteStartIndex = function(route) {
+        var curRaw = viewer.scene();
+        var curData = null;
+        for (var i = 0; i < scenes.length; i++) {
+          if (scenes.at(i).scene === curRaw) { curData = scenes.at(i).data; break; }
+        }
+        if (!curData) return 0;
+        var curBase = String(curData.name || '').replace(/_REPAIR$/i, '');
+        for (var j = 0; j < route.length; j++) {
+          if (route.at(j).sceneId === curData.id) return j;
+          var rSc = findSceneById(route.at(j).sceneId);
+          if (rSc && rSc.data && String(rSc.data.name || '').replace(/_REPAIR$/i, '') === curBase) {
+            return j;
+          }
+        }
+        return 0;
+      };
+
+      var setSubtitlesText = function(txt) {
+        if (!agSubBox) return;
+        agSubBox.textContent = String(txt || '').replace(/\+/g, '').trim();
+        if (isAutoGuideRunning && agShowText && agSubBox.textContent) agSubBox.classList.remove('is-hidden');
+        else agSubBox.classList.add('is-hidden');
+      };
+
+      var calcTurnDurationMs = function(fromYaw, toYaw, fromPitch, toPitch, fromFov, toFov) {
+        var dY = toYaw - fromYaw;
+        while (dY > Math.PI) dY -= Math.PI * 2;
+        while (dY < -Math.PI) dY += Math.PI * 2;
+        var dP = ((toPitch || 0) - (fromPitch || 0)) * 2.5;
+        var dF = (toFov != null && fromFov != null) ? (toFov - fromFov) : 0;
+        var angle = Math.hypot(dY, dP, dF);
+        var circleMs = Math.max(4, Number(AUDIO_GUIDE_CIRCLE_SEC) || 60) * 1000;
+        return Math.max(600, Math.round((angle / (Math.PI * 2)) * circleMs));
+      };
+
+      var animateGuideCam = function(yaw, pitch, fov, onArrived, onFullyDone, triggerEarlyMs) {
+        if (agCamRaf) cancelAnimationFrame(agCamRaf);
+        var v = viewer.view();
+        if (!v) {
+          if (onArrived) onArrived();
+          if (onFullyDone) onFullyDone();
+          return 0;
+        }
+        var sY = v.yaw(), sP = v.pitch(), sF = v.fov();
+        var eF = (fov != null && !isNaN(fov)) ? fov : sF;
+        var dY = yaw - sY;
+        while (dY > Math.PI) dY -= Math.PI * 2;
+        while (dY < -Math.PI) dY += Math.PI * 2;
+        var dP = pitch - sP;
+        var dF = eF - sF;
+        var durMs = Math.round(calcTurnDurationMs(sY, yaw, sP, pitch, sF, eF) * 1.15);
+        var arrivedFired = false;
+        var t0 = null;
+        var smoothCruise = function(p) {
+          var rIn = 0.12;
+          var rOut = 0.35;
+          var norm = 1 - 0.5 * rIn - 0.5 * rOut;
+          if (p <= rIn) {
+            return (0.5 * p * p / rIn) / norm;
+          }
+          if (p >= 1 - rOut) {
+            var q = (1 - p) / rOut;
+            return 1 - (0.5 * rOut * q * q) / norm;
+          }
+          return (p - 0.5 * rIn) / norm;
+        };
+        var triggerRatio = triggerEarlyMs ? 0.74 : 1.0;
+        var step = function(ts) {
+          if (!isAutoGuideRunning) { agCamRaf = null; return; }
+          if (!t0) t0 = ts;
+          var elapsed = ts - t0;
+          var p = Math.min(1, elapsed / durMs);
+          var ease = smoothCruise(p);
+          v.setParameters({ yaw: sY + dY * ease, pitch: sP + dP * ease, fov: sF + dF * ease });
+          viewer._dirty = true;
+          if (!arrivedFired && p >= triggerRatio) {
+            arrivedFired = true;
+            if (onArrived) onArrived();
+          }
+          if (p < 1) {
+            agCamRaf = requestAnimationFrame(step);
+          } else {
+            agCamRaf = null;
+            if (!arrivedFired && onArrived) onArrived();
+            if (onFullyDone) onFullyDone();
+          }
+        };
+        agCamRaf = requestAnimationFrame(step);
+        return durMs;
+      };
+
+      var agCueTimers = [];
+      var clearCueTimers = function() {
+        agCueTimers.forEach(function(id) { clearTimeout(id); });
+        agCueTimers = [];
+      };
+
+      var getScenePauseMs = function() {
+        return Math.max(0, (Number(AUDIO_GUIDE_SCENE_PAUSE_SEC) || 0) * 1000);
+      };
+
+      var runCuesSequentially = function(cues, fallbackStepAudio, onAllDone) {
+        clearCueTimers();
+        if (!cues || !cues.length) {
+          if (onAllDone) onAllDone();
+          return;
+        }
+
+        var hasPerCueAudio = cues.some(function(c) { return Boolean(c && c.audio); });
+        var stepAudioFinished = hasPerCueAudio || !fallbackStepAudio;
+        var cuesFinished = false;
+
+        var tryFinishStep = function() {
+          if (stepAudioFinished && cuesFinished && isAutoGuideRunning && onAllDone) {
+            onAllDone();
+          }
+        };
+
+        var playSingleTrack = function(src, doneCb) {
+          if (!src) { if (doneCb) doneCb(); return; }
+          agPlayer.onended = null;
+          agPlayer.src = getCachedAudioUrl(src);
+          agPlayer.onended = function() {
+            agPlayer.onended = null;
+            if (doneCb) doneCb();
+          };
+          agPlayer.play().catch(function() {
+            if (doneCb) doneCb();
+          });
+        };
+
+        var startLiveCameraDrift = function(nextHintYaw, estDurationMs) {
+          var v = viewer.view();
+          if (!v) return function() {};
+          var baseYaw = v.yaw();
+          var baseFov = v.fov();
+          var driftDir = 1;
+          if (typeof nextHintYaw === 'number') {
+            var diff = nextHintYaw - baseYaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) > 0.02) driftDir = diff > 0 ? 1 : -1;
+          }
+          var maxYawDrift = 0.026 * driftDir;
+          var safeZoom = Math.max(0, Math.min(0.04, baseFov * 0.032, baseFov - 0.45));
+          var cycleMs = 9000;
+          var driftStart = null;
+          var stopped = false;
+
+          var tick = function(ts) {
+            if (!isAutoGuideRunning || stopped) return;
+            if (!driftStart) driftStart = ts;
+            var elapsed = ts - driftStart;
+            var ease = 0.5 - 0.5 * Math.cos((Math.PI * 2 * elapsed) / cycleMs);
+            var curV = viewer.view();
+            if (curV) {
+              curV.setYaw(baseYaw + maxYawDrift * ease);
+              curV.setFov(baseFov - safeZoom * ease);
+              viewer._dirty = true;
+            }
+            agCamRaf = requestAnimationFrame(tick);
+          };
+          agCamRaf = requestAnimationFrame(tick);
+
+          return function() {
+            stopped = true;
+            if (agCamRaf) { cancelAnimationFrame(agCamRaf); agCamRaf = null; }
+          };
+        };
+
+        var playCueAt = function(ci) {
+          if (!isAutoGuideRunning) return;
+          if (ci >= cues.length) {
+            cuesFinished = true;
+            tryFinishStep();
+            return;
+          }
+          var c = cues.at(ci);
+          var nextCue = cues.at(ci + 1);
+          var nextYaw = (nextCue && typeof nextCue.yaw === 'number') ? nextCue.yaw : null;
+          var fallbackReadMs = Math.max(2000, Math.round((String(c.text || '').trim().length / 14) * 1000));
+          var stopDrift = null;
+
+          var onSpeechStart = function() {
+            if (!isAutoGuideRunning) return;
+            setSubtitlesText(c.text || '');
+
+            if (c.audio) {
+              playSingleTrack(c.audio, function() {
+                if (stopDrift) stopDrift();
+                if (!isAutoGuideRunning) return;
+                setSubtitlesText('');
+                playCueAt(ci + 1);
+              });
+            } else {
+              if (ci === 0 && !hasPerCueAudio && fallbackStepAudio) {
+                playSingleTrack(fallbackStepAudio, function() {
+                  stepAudioFinished = true;
+                  tryFinishStep();
+                });
+              }
+              var tid = setTimeout(function() {
+                if (stopDrift) stopDrift();
+                setSubtitlesText('');
+                playCueAt(ci + 1);
+              }, fallbackReadMs);
+              agCueTimers.push(tid);
+            }
+          };
+
+          var onCamFullyArrived = function() {
+            if (!isAutoGuideRunning) return;
+            stopDrift = startLiveCameraDrift(nextYaw, fallbackReadMs);
+          };
+
+          setSubtitlesText('');
+          animateGuideCam(c.yaw, c.pitch, c.fov, onSpeechStart, onCamFullyArrived, 450);
+        };
+
+        playCueAt(0);
+      };
+
+      var stopAutoGuide = function(playFarewell) {
+        isAutoGuideRunning = false;
+        stopAudioKeepAlive();
+        clearTimeout(agStepTimer);
+        clearCueTimers();
+        if (agCamRaf) { cancelAnimationFrame(agCamRaf); agCamRaf = null; }
+        agPlayer.onended = null;
+        agPlayer.onloadedmetadata = null;
+        agPlayer.pause();
+        agBtn.classList.remove('is-playing');
+        if (agBtnLabel) agBtnLabel.textContent = 'Гид';
+        agBtn.title = 'Включить экскурсию с гидом';
+        if (agTextBtn) agTextBtn.classList.add('is-hidden');
+        if (agLockEl) agLockEl.classList.add('is-hidden');
+        document.body.classList.remove('autoguide-active');
+        document.body.classList.remove('autoguide-farewell');
+        setSubtitlesText('');
+
+        if (playFarewell && !agGoodbyePlayed && (data.audioGoodbye || data.audioGoodbyeText)) {
+          agGoodbyePlayed = true;
+          document.body.classList.add('autoguide-farewell');
+          var finishFarewell = function() {
+            if (agSubBox) agSubBox.classList.add('is-hidden');
+            document.body.classList.remove('autoguide-farewell');
+          };
+          agStepTimer = setTimeout(function() {
+            var byeText = String(data.audioGoodbyeText || '').trim();
+            if (agShowText && byeText && agSubBox) {
+              agSubBox.textContent = byeText;
+              agSubBox.classList.remove('is-hidden');
+            }
+            if (data.audioGoodbye) {
+              agPlayer.src = getCachedAudioUrl(data.audioGoodbye);
+              agPlayer.onended = function() {
+                agPlayer.onended = null;
+                finishFarewell();
+              };
+              agPlayer.play().catch(finishFarewell);
+            } else if (byeText) {
+              agStepTimer = setTimeout(finishFarewell, Math.max(2500, byeText.length * 70));
+            } else {
+              finishFarewell();
+            }
+          }, getScenePauseMs());
+        }
+      };
+
+      var playGuideStep = function(idx) {
+        if (!isAutoGuideRunning) return;
+        var route = Array.isArray(data.audioGuideRoute) ? data.audioGuideRoute : [];
+        if (!route.length) { stopAutoGuide(false); return; }
+        var safeIdx = idx % route.length;
+
+        var step = route.at(safeIdx);
+        var target = findSceneById(step.sceneId);
+        if (target && viewer.scene() !== target.scene) switchScene(target, true);
+
+        var cues = Array.isArray(step.views) ? step.views : [];
+        var nextAfterScenePause = function() {
+          clearCueTimers();
+          setSubtitlesText('');
+          if (!isAutoGuideRunning) return;
+          agStepTimer = setTimeout(function() { playGuideStep((safeIdx + 1) % route.length); }, getScenePauseMs());
+        };
+
+        if (cues.length) {
+          runCuesSequentially(cues, step.audio || '', nextAfterScenePause);
+        } else {
+          var fallbackTxt = String(step.text || '').trim();
+          setSubtitlesText(fallbackTxt);
+          if (step.audio) {
+            agPlayer.src = getCachedAudioUrl(step.audio);
+            agPlayer.onended = function() { agPlayer.onended = null; nextAfterScenePause(); };
+            agPlayer.play().catch(function() {
+              agStepTimer = setTimeout(nextAfterScenePause, Math.max(2500, fallbackTxt.length * 70));
+            });
+          } else {
+            agStepTimer = setTimeout(nextAfterScenePause, Math.max(2500, fallbackTxt.length * 70));
+          }
+        }
+      };
+
+      if (agTextBtn) {
+        agTextBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          agShowText = !agShowText;
+          agTextBtn.classList.toggle('is-active', agShowText);
+          if (agSubBox) {
+            if (agShowText && agSubBox.textContent) agSubBox.classList.remove('is-hidden');
+            else agSubBox.classList.add('is-hidden');
+          }
+        });
+      }
+
+      agBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (isAutoGuideRunning) { stopAutoGuide(true); return; }
+        var route = Array.isArray(data.audioGuideRoute) ? data.audioGuideRoute : [];
+        if (!route.length) return;
+
+        isAutoGuideRunning = true;
+        startAudioKeepAlive();
+        preloadAllGuideAudio();
+        clearTimeout(agStepTimer);
+        clearCueTimers();
+        if (startControlsHint && startControlsHint.classList.contains('is-visible')) {
+          startControlsHint.classList.remove('is-visible');
+        }
+        hideSceneList();
+        if (gyroCtrl && typeof gyroCtrl.isActive === 'function' && gyroCtrl.isActive()) {
+          gyroCtrl.disable();
+        } else if (gyroBtn && gyroBtn.classList.contains('is-active')) {
+          gyroBtn.click();
+        }
+        forceRepairModeForAuto();
+
+        agShowText = true;
+        agBtn.classList.add('is-playing');
+        if (agBtnLabel) agBtnLabel.textContent = 'Остановить';
+        agBtn.title = 'Остановить экскурсию';
+        if (agTextBtn) {
+          agTextBtn.classList.remove('is-hidden');
+          agTextBtn.classList.add('is-active');
+        }
+        if (agLockEl) agLockEl.classList.remove('is-hidden');
+        document.body.classList.add('autoguide-active');
+        document.querySelectorAll('.info-hotspot.is-open').forEach(function(el) { el.classList.remove('is-open'); });
+
+        var startIdx = findRouteStartIndex(route);
+        var welcomeTxt = String(data.audioWelcomeText || '').trim();
+        var shouldPlayWelcome = !agWelcomePlayed && (Boolean(data.audioWelcome) || Boolean(welcomeTxt));
+
+        if (shouldPlayWelcome) {
+          agWelcomePlayed = true;
+          if (data.audioWelcome) {
+            setSubtitlesText(welcomeTxt);
+            agPlayer.src = getCachedAudioUrl(data.audioWelcome);
+            agPlayer.onended = function() {
+              agPlayer.onended = null;
+              agStepTimer = setTimeout(function() { playGuideStep(startIdx); }, getScenePauseMs());
+            };
+            agPlayer.play().catch(function() {
+              agStepTimer = setTimeout(function() { playGuideStep(startIdx); }, getScenePauseMs());
+            });
+          } else {
+            setSubtitlesText(welcomeTxt);
+            var wDurMs = Math.max(2500, welcomeTxt.length * 70);
+            agStepTimer = setTimeout(function() {
+              if (!isAutoGuideRunning) return;
+              agStepTimer = setTimeout(function() { playGuideStep(startIdx); }, getScenePauseMs());
+            }, wDurMs);
+          }
+        } else {
+          playGuideStep(startIdx);
+        }
+      });
+    }
+  }
+
+
+  // Логика водяного знака (переход по ссылке / карточка-визитка / пустышка)
+  var wmBtn = document.querySelector('.custom-wolf-watermark-bottom');
+  var wmCard = document.getElementById('wolf-watermark-card');
+  var wmClose = document.getElementById('wm-card-close');
+  if (wmBtn) {
+    wmBtn.addEventListener('click', function(e) {
+      var mode = wmBtn.getAttribute('data-wm-mode') || 'link';
+      if (mode === 'none') {
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (mode === 'card') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (wmCard) wmCard.classList.toggle('is-hidden');
+      }
+    });
+  }
+  if (wmCard) {
+    stopTouchAndScrollEventPropagation(wmCard);
+    wmCard.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+  }
+  var wmEmailEl = document.getElementById('wm-card-email');
+  if (wmEmailEl) {
+    wmEmailEl.addEventListener('click', function(e) {
+      var mailTxt = (wmEmailEl.textContent || '').trim();
+      if (!mailTxt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mailTxt).catch(function() {});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = mailTxt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (err) {}
+        document.body.removeChild(ta);
+      }
+      var oldToast = document.querySelector('.wm-copy-toast');
+      if (oldToast) oldToast.remove();
+      var rect = wmEmailEl.getBoundingClientRect();
+      var cx = (e.clientX && e.clientX > 0) ? e.clientX : (rect.left + rect.width * 0.5);
+      var cy = (e.clientY && e.clientY > 0) ? e.clientY : rect.top;
+      var toast = document.createElement('div');
+      toast.className = 'wm-copy-toast';
+      toast.textContent = '✓ Скопировано';
+      toast.style.left = cx + 'px';
+      toast.style.top = cy + 'px';
+      document.body.appendChild(toast);
+      setTimeout(function() { if (toast.parentNode) toast.remove(); }, 1450);
+    });
+  }
+  if (wmClose && wmCard) {
+    wmClose.addEventListener('click', function(e) {
+      e.stopPropagation();
+      wmCard.classList.add('is-hidden');
+    });
+  }
+
+  // Тестовый водяной знак поверх панорамы (управляется через ENABLE_DEMO_WATERMARK)
+  var demoLayer = document.getElementById('demo-watermark-overlay');
+  if (!demoLayer && ENABLE_DEMO_WATERMARK) {
+    demoLayer = document.createElement('div');
+    demoLayer.id = 'demo-watermark-overlay';
+    document.body.appendChild(demoLayer);
+  }
+  if (demoLayer) {
+    if (!ENABLE_DEMO_WATERMARK) {
+      demoLayer.style.display = 'none';
+    } else {
+      demoLayer.className = '';
+      var cols = Math.max(2, Math.floor((window.innerWidth - 60) / 360));
+      var rows = Math.max(3, Math.round((window.innerHeight - 60) / 190));
+      var totalTiles = cols * rows;
+      demoLayer.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden;display:grid;grid-template-columns:repeat(' + cols + ',1fr);align-content:space-around;justify-items:center;padding:30px;';
+      var tilesHtml = '';
+      for (var w = 0; w < totalTiles; w++) {
+        tilesHtml += '<div style="transform:rotate(-26deg);text-align:center;user-select:none;white-space:nowrap;">' +
+          '<div style="font-family:Arial,sans-serif;font-weight:800;font-size:20px;letter-spacing:2px;color:rgba(255,255,255,0.5);text-shadow:0 1px 3px rgba(0,0,0,0.45);">WOLF STUDIO</div>' +
+          '<div style="font-family:Arial,sans-serif;font-weight:600;font-size:12px;letter-spacing:3px;color:rgba(255,255,255,0.35);text-shadow:0 1px 2px rgba(0,0,0,0.45);">ТЕСТОВЫЙ ПРОСМОТР</div>' +
+          '</div>';
+      }
+      demoLayer.innerHTML = tilesHtml;
+    }
+  }
+
+  // Режим автопоказа для ТВ в отделе продаж
+  var tvCfg = (data && data.tvAutoshow) ? data.tvAutoshow : {};
+  var activeTvEnabled = typeof tvCfg.enabled === 'boolean' ? tvCfg.enabled : ENABLE_TV_AUTOSHOW;
+  var activeTvIdleSec = tvCfg.idleSeconds != null ? tvCfg.idleSeconds : TV_IDLE_SECONDS;
+  var activeTvRotSec = tvCfg.rotationSeconds != null ? tvCfg.rotationSeconds : TV_ROTATION_SECONDS;
+  var activeTvNextTour = typeof tvCfg.switchToNextTour === 'boolean' ? tvCfg.switchToNextTour : TV_SWITCH_TO_NEXT_TOUR;
+  var activeTvHideHotspots = typeof tvCfg.hideHotspots === 'boolean' ? tvCfg.hideHotspots : TV_HIDE_HOTSPOTS;
+
+  if (activeTvEnabled && scenes && scenes.length > 0) {
+    var tvIdleTimer = null, tvRafId = null, tvActive = false;
+    var tvQueue = [], tvIndex = 0, tvYawAccum = 0, tvLastTs = 0, tvStartFov = 1.2;
+    var TV_IDLE_MS = Math.max(3, Number(activeTvIdleSec) || 60) * 1000;
+    var TV_FULL_CIRCLE = Math.PI * 2;
+    var TV_YAW_SPEED = (Math.PI * 2) / Math.max(4, Number(activeTvRotSec) || 80);
+
+    var buildTvQueue = function() {
+      forceRepairModeForAuto();
+      var hasRepair = scenes.some(function(s) { return /_REPAIR$/i.test(s.data.name || ''); });
+
+      var pool = [];
+      scenes.forEach(function(s) {
+        var isRep = /_REPAIR$/i.test(s.data.name || '');
+        if (hasRepair && !isSliderModeActive) {
+          if (isRep) pool.push(s);
+        } else if (!isRep) {
+          pool.push(s);
+        }
+      });
+      if (!pool.length) pool = scenes.slice();
+
+      var curRaw = viewer.scene(), curWrap = null;
+      for (var i = 0; i < scenes.length; i++) {
+        if (scenes.at(i).scene === curRaw) { curWrap = scenes.at(i); break; }
+      }
+      var curResolved = curWrap ? (isSliderModeActive ? getScenePair(curWrap).base : resolveSceneVariant(curWrap)) : pool.at(0);
+
+      var rest = pool.filter(function(s) { return s !== curResolved; });
+      for (var k = rest.length - 1; k > 0; k--) {
+        var rIdx = Math.floor(Math.random() * (k + 1));
+        var tmp = rest.at(k);
+        rest[k] = rest.at(rIdx);
+        rest[rIdx] = tmp;
+      }
+      return curResolved ? [curResolved].concat(rest) : rest;
+    };
+
+    var goNextMenuTour = function() {
+      if (activeTvNextTour) {
+        var links = Array.from(document.querySelectorAll('#sceneList .scenes a[href]'))
+          .map(function(a) { return a.getAttribute('href'); })
+          .filter(function(h) { return h && !h.startsWith('javascript:'); });
+        if (links.length > 0) {
+          window.location.href = links.at(Math.floor(Math.random() * links.length));
+          return;
+        }
+      }
+      tvQueue = buildTvQueue();
+      tvIndex = 0;
+      tvActive = true;
+      startTvSceneStep();
+    };
+
+    var startTvSceneStep = function() {
+      if (!tvActive) return;
+      if (tvIndex >= tvQueue.length) {
+        goNextMenuTour();
+        return;
+      }
+      var target = tvQueue.at(tvIndex);
+      if (target && viewer.scene() !== target.scene) {
+        switchScene(target, false);
+      }
+      var v = viewer.view();
+      tvStartFov = v ? v.fov() : 1.2;
+      tvYawAccum = 0;
+      tvLastTs = performance.now();
+    };
+
+    var tvLoop = function(now) {
+      if (!tvActive) { tvRafId = null; return; }
+      var dt = Math.min((now - tvLastTs) / 1000, 0.1);
+      tvLastTs = now;
+      var v = viewer.view();
+      if (v) {
+        var stepYaw = TV_YAW_SPEED * dt;
+        tvYawAccum += stepYaw;
+        v.offsetYaw(stepYaw);
+
+        var progress = Math.min(1, tvYawAccum / 2.2);
+        var ease = 1 - Math.pow(1 - progress, 3);
+        v.setFov(tvStartFov + (1.7 - tvStartFov) * ease);
+
+        viewer._dirty = true;
+        viewer.emit('viewChange');
+      }
+      if (tvYawAccum >= TV_FULL_CIRCLE) {
+        tvIndex++;
+        startTvSceneStep();
+      }
+      if (tvActive) tvRafId = requestAnimationFrame(tvLoop);
+    };
+
+    var startTvAutoShow = function() {
+      if (isAutoGuideRunning) return;
+      if (startControlsHint && startControlsHint.classList.contains('is-visible')) {
+        startControlsHint.classList.remove('is-visible');
+      }
+      hideSceneList();
+      if (mapWrapper) mapWrapper.classList.remove('active-state');
+      if (mapOpenBtn) mapOpenBtn.classList.remove('hidden-state');
+      tvQueue = buildTvQueue();
+      if (!tvQueue.length) return;
+      tvActive = true;
+      document.body.classList.add('tv-autoshow-active');
+      if (activeTvHideHotspots) {
+        document.body.classList.add('tv-hide-hotspots');
+        document.querySelectorAll('.info-hotspot.is-open').forEach(function(el) { el.classList.remove('is-open'); });
+      }
+      tvIndex = 0;
+      startTvSceneStep();
+      tvRafId = requestAnimationFrame(tvLoop);
+    };
+
+    var stopTvAutoShow = function() {
+      if (tvActive) {
+        tvActive = false;
+        document.body.classList.remove('tv-autoshow-active');
+        document.body.classList.remove('tv-hide-hotspots');
+        if (tvRafId) { cancelAnimationFrame(tvRafId); tvRafId = null; }
+      }
+    };
+
+    var resetTvIdleTimer = function() {
+      stopTvAutoShow();
+      clearTimeout(tvIdleTimer);
+      tvIdleTimer = setTimeout(startTvAutoShow, TV_IDLE_MS);
+    };
+
+    ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'].forEach(function(evt) {
+      window.addEventListener(evt, resetTvIdleTimer, { passive: true, capture: true });
+    });
+
+    if (window.location.search.indexOf('uiPreview=1') === -1) {
+      resetTvIdleTimer();
+    }
+  }
+
+})();
