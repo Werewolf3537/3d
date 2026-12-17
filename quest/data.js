@@ -511,7 +511,7 @@ var APP_DATA = {
     "onlyByPromoLink": true,
     "targetCount": 3,
     "promoPrefix": "NASLEDIE",
-    "webhookUrl": "../send-lead.php",
+    "webhookUrl": "https://functions.yandexcloud.net/d4esgioengcfptlr2k1i",
     "icon": "img/hot_key.png",
     "iconSizeDesktop": 76,
     "iconSizeMobile": 46,
@@ -528,7 +528,7 @@ var APP_DATA = {
     "recipients": {
       "emailMe": "wolf-studio@bk.ru",
       "emailClient": "",
-      "maxMe": "",
+      "maxMe": "11582095",
       "maxClient": ""
     },
     "points": [
