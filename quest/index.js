@@ -742,6 +742,7 @@
     var qWinClose = document.getElementById('quest-win-close');
     var qWinTitle = document.getElementById('quest-win-title');
     var qWinPrize = document.getElementById('quest-win-prize');
+    var qWinCodeWrap = document.getElementById('quest-win-code-wrap');
     var qWinCode = document.getElementById('quest-win-code');
     var qWinDesc = document.getElementById('quest-win-desc');
     var qLeadForm = document.getElementById('quest-lead-form');
@@ -838,7 +839,11 @@
       if (qWinTitle) qWinTitle.textContent = questCfg.winTitle || 'Поздравляем! Все ключи найдены';
       if (qWinPrize) qWinPrize.textContent = chosenPrize;
       if (qWinCode) qWinCode.textContent = generatedCode;
-      if (qWinDesc) qWinDesc.textContent = questCfg.winText || 'Оставьте номер телефона, чтобы закрепить подарок:';
+      if (qWinCodeWrap) qWinCodeWrap.classList.add('is-hidden');
+      if (qWinDesc) {
+        qWinDesc.textContent = questCfg.winText || 'Оставьте номер телефона, чтобы закрепить подарок:';
+        qWinDesc.classList.remove('is-hidden');
+      }
       if (qWinModal) qWinModal.classList.remove('is-hidden');
     };
 
@@ -960,12 +965,16 @@
           return r.json();
         }).then(function() {
           if (qLeadForm) qLeadForm.classList.add('is-hidden');
+          if (qWinDesc) qWinDesc.classList.add('is-hidden');
+          if (qWinCodeWrap) qWinCodeWrap.classList.remove('is-hidden');
           if (qLeadStatus) {
             qLeadStatus.textContent = '✓ Готово! Подарок и код ' + generatedCode + ' зафиксированы за вашим номером. В ближайшее время с Вами свяжутся';
             qLeadStatus.classList.remove('is-hidden');
           }
         }).catch(function() {
           if (qLeadForm) qLeadForm.classList.add('is-hidden');
+          if (qWinDesc) qWinDesc.classList.add('is-hidden');
+          if (qWinCodeWrap) qWinCodeWrap.classList.remove('is-hidden');
           if (qLeadStatus) {
             qLeadStatus.textContent = '✓ Ваш код ' + generatedCode + ' сформирован и передан менеджеру! С Вами свяжутся в ближайшее время. Приятного просмотра.';
             qLeadStatus.classList.remove('is-hidden');
