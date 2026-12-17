@@ -268,12 +268,25 @@
     targetWrap.scene.prefetchLevel(1);
   }
 
-  // Меню списка квартир
+  // Меню списка квартир (с сохранением промо-параметра ?... при переходе между квартирами)
   if (sceneListToggleElement && sceneListElement) {
     sceneListToggleElement.addEventListener('click', function() {
       sceneListElement.classList.toggle('enabled');
       sceneListToggleElement.classList.toggle('enabled');
     });
+    var menuSearchTail = window.location.search
+      .replace(/^\?/, '')
+      .replace(/(?:^|&)(?:uiPreview|mobileSim|questPreview)=[^&]*/gi, '')
+      .replace(/^&+|&+$/g, '');
+    if (menuSearchTail) {
+      sceneListElement.querySelectorAll('.scenes a[href]').forEach(function(linkEl) {
+        var rawHref = linkEl.getAttribute('href');
+        if (!rawHref || rawHref.indexOf('javascript:') === 0) return;
+        if (rawHref.indexOf('?') === -1) {
+          linkEl.setAttribute('href', rawHref + '?' + menuSearchTail);
+        }
+      });
+    }
   }
 
   function hideSceneList() {
@@ -701,7 +714,11 @@
     if (!Array.isArray(questCfg.points) || questCfg.points.length === 0) return false;
     if (!questCfg.onlyByPromoLink) return true;
 
-    var hasPromoParam = /[?&](?:promo|quest)=/i.test(window.location.search);
+    var cleanSearch = window.location.search
+      .replace(/^\?/, '')
+      .replace(/(?:^|&)(?:uiPreview|mobileSim|questPreview)=[^&]*/gi, '')
+      .replace(/^&+|&+$/g, '');
+    var hasPromoParam = cleanSearch.length > 0;
     var storeKey = 'wolftour_promo_' + window.location.pathname;
     if (hasPromoParam) {
       try { sessionStorage.setItem(storeKey, '1'); } catch (e) {}
