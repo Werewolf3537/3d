@@ -528,7 +528,7 @@ var APP_DATA = {
     "recipients": {
       "emailMe": "wolf-studio@bk.ru",
       "emailClient": "",
-      "maxMe": "11582095",
+      "maxMe": "-82504804919951",
       "maxClient": ""
     },
     "points": [

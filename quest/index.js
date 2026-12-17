@@ -923,7 +923,7 @@
       setTimeout(openIntroCard, 450);
     }
 
-    // Отправка данных победителя в send-lead.php
+    // Отправка данных победителя в облачную функцию
     if (qLeadForm) {
       qLeadForm.addEventListener('submit', function(e) {
         e.preventDefault();
@@ -933,7 +933,7 @@
 
         if (qLeadSubmit) {
           qLeadSubmit.disabled = true;
-          qLeadSubmit.textContent = 'Отправка...';
+          qLeadSubmit.textContent = '⏳ Отправляем код менеджеру...';
         }
 
         var endpoint = questCfg.webhookUrl || '../send-lead.php';
@@ -961,13 +961,13 @@
         }).then(function() {
           if (qLeadForm) qLeadForm.classList.add('is-hidden');
           if (qLeadStatus) {
-            qLeadStatus.textContent = '✓ Готово! Подарок и код ' + generatedCode + ' зафиксированы за вашим номером.';
+            qLeadStatus.textContent = '✓ Готово! Подарок и код ' + generatedCode + ' зафиксированы за вашим номером. В ближайшее время с Вами свяжутся';
             qLeadStatus.classList.remove('is-hidden');
           }
         }).catch(function() {
           if (qLeadForm) qLeadForm.classList.add('is-hidden');
           if (qLeadStatus) {
-            qLeadStatus.textContent = '✓ Ваш код ' + generatedCode + ' сформирован и передан менеджеру! С Вами вяжутся в ближайшее время. Приятного просмотра.';
+            qLeadStatus.textContent = '✓ Ваш код ' + generatedCode + ' сформирован и передан менеджеру! С Вами свяжутся в ближайшее время. Приятного просмотра.';
             qLeadStatus.classList.remove('is-hidden');
           }
         });
