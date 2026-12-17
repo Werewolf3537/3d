@@ -10,10 +10,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 // =========================================================================
-// НАСТРОЙКИ БОТА MAX И ПОЧТЫ (ЗАПОЛНИТЕ ОДИН РАЗ)
+// ЗАПОЛНИТЕ ЭТИ 2 СТРОКИ ОДИН РАЗ:
 // =========================================================================
-$MAX_BOT_TOKEN = 'ВСТАВЬТЕ_СЮДА_ТОКЕН_БОТА_MAX'; // Токен вашего бота из MAX для бизнеса
-$MAIL_FROM     = 'noreply@wolf-studio.ru';        // Почта отправителя на вашем домене
+$MAX_BOT_TOKEN = 'ВСТАВЬТЕ_СЮДА_ТОКЕН_БОТА_MAX';
+$MAIL_FROM     = 'info@wolf-studio.ru';
 // =========================================================================
 
 $raw = file_get_contents('php://input');
@@ -41,12 +41,12 @@ $msgText = "🔥 НОВЫЙ ГОРЯЧИЙ КЛИЕНТ ИЗ 3D-ТУРА!\n\n"
          . "🎟 Код фиксации: {$promoCode}\n"
          . "🔗 Страница: {$pageUrl}";
 
-// Функция отправки в мессенджер MAX
 function sendToMax($token, $chatId, $text) {
     $chatId = trim((string)$chatId);
-    if (!$token || $token === 'ВСТАВЬТЕ_СЮДА_ТОКЕН_БОТА_MAX' || $chatId === '') return;
+    if (strlen($token) < 10 || $chatId === '') return;
 
-    $url = 'https://max.ru' . urlencode($token) . '&chat_id=' . urlencode($chatId);
+    $paramName = (strpos($chatId, '-') === 0) ? 'chat_id' : 'user_id';
+    $url = 'https://max.ru' . urlencode($token) . '&' . $paramName . '=' . urlencode($chatId);
     $payload = json_encode(['text' => $text], JSON_UNESCAPED_UNICODE);
 
     $ch = curl_init($url);
@@ -59,7 +59,6 @@ function sendToMax($token, $chatId, $text) {
     curl_close($ch);
 }
 
-// Функция отправки на E-mail
 function sendToEmail($to, $from, $subject, $text) {
     $to = trim((string)$to);
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
@@ -69,7 +68,6 @@ function sendToEmail($to, $from, $subject, $text) {
     @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $text, $headers);
 }
 
-// Рассылаем по всем заполненным полям (пустые автоматически пропускаются)
 sendToMax($MAX_BOT_TOKEN, $rec['maxMe'] ?? '', $msgText);
 sendToMax($MAX_BOT_TOKEN, $rec['maxClient'] ?? '', $msgText);
 
