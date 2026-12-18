@@ -20,9 +20,9 @@
   <meta property="og:type" content="website"> 
   <meta property="og:title" content="3D-тур ЖК Маяковский | студия 30м²"> 
   <meta property="og:description" content="Виртуальный тур по интерьеру квартиры | Кирилл Бахарев."> 
-  <meta property="og:url" content="https://zhk-mayakovsky.wolf-studio.ru/tip1-s30/"> 
-  <meta property="og:image" content="https://zhk-mayakovsky.wolf-studio.ru/tip1-s30/img/preview.jpg">
-  <meta property="og:image:secure_url" content="https://zhk-mayakovsky.wolf-studio.ru/tip1-s30/img/preview.jpg">
+  <meta property="og:url" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/"> 
+  <meta property="og:image" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30//img/preview.jpg">
+  <meta property="og:image:secure_url" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30//img/preview.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -99,9 +99,54 @@
     </button>
   </div>
 
+  <!-- Модуль интерактивного квеста / розыгрыша -->
+  <div id="quest-hud-bar" class="quest-hud is-hidden" aria-live="polite">
+    <img id="quest-hud-icon" src="img/hot_key.png" alt="">
+    <span id="quest-hud-label">Найдено: 0 из 3</span>
+  </div>
+
+  <div id="quest-intro-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-intro-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <img id="quest-intro-img" src="img/hot_key.png" class="quest-card-hero-icon" alt="">
+      <div class="quest-card-title" id="quest-intro-title">Найдите 3 ключа и заберите подарок!</div>
+      <div class="quest-card-desc" id="quest-intro-desc">Осмотрите комнаты квартиры, найдите спрятанные ключи и получите гарантированный бонус от застройщика.</div>
+      <button type="button" id="quest-start-btn" class="quest-primary-btn">Начать поиск</button>
+    </div>
+  </div>
+
+  <div id="quest-found-toast" class="quest-found-toast is-hidden" aria-live="polite">
+    <img id="quest-found-img" src="img/hot_key.png" alt="">
+    <div class="quest-toast-body">
+      <div class="quest-toast-title" id="quest-found-title">Ключ найден!</div>
+      <div class="quest-toast-desc" id="quest-found-desc"></div>
+    </div>
+  </div>
+
+  <div id="quest-win-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-win-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <div class="quest-badge">🎉 Поздравляем!</div>
+      <div class="quest-card-title" id="quest-win-title">Все ключи найдены!</div>
+      <div class="quest-prize-box">
+        <div class="quest-prize-label">Ваш персональный подарок:</div>
+        <div class="quest-prize-value" id="quest-win-prize">Скидка 50 000 ₽</div>
+        <div class="quest-promo-code is-hidden" id="quest-win-code-wrap">Код фиксации: <b id="quest-win-code">MAYAK-0000</b></div>
+      </div>
+      <div class="quest-card-desc" id="quest-win-desc">Оставьте контакты, чтобы менеджер закрепил подарок за вашим номером телефона:</div>
+      <form id="quest-lead-form" class="quest-form">
+        <input type="text" id="quest-lead-name" class="quest-input" placeholder="Ваше имя" required>
+        <input type="tel" id="quest-lead-phone" class="quest-input" placeholder="+7 (___) ___-__-__" required>
+        <button type="submit" id="quest-lead-submit" class="quest-primary-btn">Зафиксировать подарок</button>
+        <div style="font-size:11px;line-height:1.35;color:rgba(255,255,255,0.55);margin-top:4px;">Заполняя персональные данные, вы соглашаетесь на передачу контактов исключительно застройщику данного ЖК для фиксации бонуса. Данные третьим лицам не передаются.</div>
+      </form>
+      <div id="quest-lead-status" class="quest-status is-hidden"></div>
+    </div>
+  </div>
+
   <!-- Выезжающее меню выбора других квартир -->
   <div id="sceneList">
-    <!-- WOLFTOUR_MENU_ALL: [{"title":"1к. квартира - 39м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/"},{"title":"2к. квартира - 70м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/"},{"title":"3к. квартира - 80м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/"}] -->
+    <!-- WOLFTOUR_MENU_ALL: [{"title":"Студия - 30м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/"},{"title":"1к. квартира - 39м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/"},{"title":"2к. квартира - 70м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/"},{"title":"3к. квартира - 80м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/"}] -->
     <ul class="scenes">
       <li class="scene">
         <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/" class="text">1к. квартира - 39м²</a>
@@ -215,7 +260,12 @@
   <button id="mini-map-toggle-btn" class="map-open-button">Планировка</button>
 
   <div id="mini-map-wrapper">
-    <div id="mini-map-close-btn">&times;</div>
+    <button type="button" id="mini-map-close-btn" aria-label="Свернуть планировку">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
     <div id="mini-map-floors" class="map-floors-bar is-hidden"></div>
     <div id="mini-map-viewport" class="map-viewport">
       <div id="mini-map-inner" class="map-inner">
