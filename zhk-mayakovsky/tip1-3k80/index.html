@@ -22,6 +22,8 @@
   <meta property="og:description" content="Виртуальный тур по интерьеру квартиры | Кирилл Бахарев."> 
   <meta property="og:url" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/"> 
   <meta property="og:image" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/img/previewNEW.jpg">
+  <meta property="og:image:secure_url" content="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/img/previewNEW.jpg">
+  <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
@@ -43,7 +45,13 @@
       </svg>
     </div>
   </div>
-  <div id="demo-watermark-overlay" class="demo-watermark-layer" aria-hidden="true"></div>
+  <div id="demo-watermark-overlay" class="demo-watermark-layer is-hidden" aria-hidden="true"></div>
+
+  <!-- Блокировка экрана на время работы АвтоГида -->
+  <div id="guide-screen-lock" class="is-hidden" aria-hidden="true"></div>
+
+  <!-- Субтитры АвтоГида -->
+  <div id="audio-guide-subtitles" class="ag-subtitles is-hidden" aria-live="polite"></div>
 
   <!-- Подсказка при прокрутке внутри iframe -->
   <div id="iframe-scroll-hint" aria-hidden="true">
@@ -80,14 +88,61 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="20" y2="17"></line></svg>
       <span><b>Другие проекты:</b> вы можете посмотреть другие планировки через кнопку МЕНЮ в верхнем левом углу экрана</span>
     </div>
+
     <button type="button" id="start-controls-ok-btn" class="sch-ok-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
       <span>Понятно</span>
     </button>
   </div>
 
+  <!-- Модуль интерактивного квеста / розыгрыша -->
+  <div id="quest-hud-bar" class="quest-hud is-hidden" aria-live="polite">
+    <img id="quest-hud-icon" src="img/hot_key.png" alt="">
+    <span id="quest-hud-label">Найдено: 0 из 3</span>
+  </div>
+
+  <div id="quest-intro-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-intro-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <img id="quest-intro-img" src="img/hot_key.png" class="quest-card-hero-icon" alt="">
+      <div class="quest-card-title" id="quest-intro-title">Найдите 3 ключа и заберите подарок!</div>
+      <div class="quest-card-desc" id="quest-intro-desc">Осмотрите комнаты квартиры, найдите спрятанные ключи и получите гарантированный бонус от застройщика.</div>
+      <button type="button" id="quest-start-btn" class="quest-primary-btn">Начать поиск</button>
+    </div>
+  </div>
+
+  <div id="quest-found-toast" class="quest-found-toast is-hidden" aria-live="polite">
+    <img id="quest-found-img" src="img/hot_key.png" alt="">
+    <div class="quest-toast-body">
+      <div class="quest-toast-title" id="quest-found-title">Ключ найден!</div>
+      <div class="quest-toast-desc" id="quest-found-desc"></div>
+    </div>
+  </div>
+
+  <div id="quest-win-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-win-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <div class="quest-badge">🎉 Поздравляем!</div>
+      <div class="quest-card-title" id="quest-win-title">Все ключи найдены!</div>
+      <div class="quest-prize-box">
+        <div class="quest-prize-label">Ваш персональный подарок:</div>
+        <div class="quest-prize-value" id="quest-win-prize">Скидка 50 000 ₽</div>
+        <div class="quest-promo-code is-hidden" id="quest-win-code-wrap">Код фиксации: <b id="quest-win-code">MAYAK-0000</b></div>
+      </div>
+      <div class="quest-card-desc" id="quest-win-desc">Оставьте контакты, чтобы менеджер закрепил подарок за вашим номером телефона:</div>
+      <form id="quest-lead-form" class="quest-form">
+        <input type="text" id="quest-lead-name" class="quest-input" placeholder="Ваше имя" required>
+        <input type="tel" id="quest-lead-phone" class="quest-input" placeholder="+7 (___) ___-__-__" required>
+        <button type="submit" id="quest-lead-submit" class="quest-primary-btn">Зафиксировать подарок</button>
+        <div style="font-size:11px;line-height:1.35;color:rgba(255,255,255,0.55);margin-top:4px;">Заполняя персональные данные, вы соглашаетесь на передачу контактов исключительно застройщику данного ЖК для фиксации бонуса. Данные третьим лицам не передаются.</div>
+      </form>
+      <div id="quest-lead-status" class="quest-status is-hidden"></div>
+    </div>
+  </div>
+
   <!-- Выезжающее меню выбора других квартир -->
   <div id="sceneList">
+    <!-- WOLFTOUR_MENU_ALL: [{"title":"Студия - 30м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/"},{"title":"1к. квартира - 39м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/"},{"title":"2к. квартира - 70м²","url":"https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/"}] -->
     <ul class="scenes">
       <li class="scene">
         <a href="https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/" class="text">Студия - 30м²</a>
@@ -129,20 +184,25 @@
     </svg>
   </button>
 
-  <!-- Кнопка аудиогида (управляется через ENABLE_AUDIO_GUIDE) -->
-  <button type="button" id="audio-guide-btn" class="audio-guide-btn is-hidden" title="Включить аудиоэкскурсию" aria-label="Аудиоэкскурсия">
-    <svg class="ag-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-      <line x1="23" y1="9" x2="17" y2="15"></line>
-      <line x1="17" y1="9" x2="23" y2="15"></line>
-    </svg>
-    <svg class="ag-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-    </svg>
-    <span class="ag-label">Аудиогид</span>
-  </button>
+  <!-- Панель управления АвтоГидом (управляется через ENABLE_AUDIO_GUIDE) -->
+  <div id="audio-guide-controls" class="audio-guide-wrap is-hidden">
+    <button type="button" id="audio-guide-text-btn" class="ag-sub-btn is-hidden" title="Показать/скрыть текст гида" aria-label="Текст гида">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="8" y1="13" x2="16" y2="13"></line>
+        <line x1="8" y1="17" x2="13" y2="17"></line>
+      </svg>
+    </button>
+    <button type="button" id="audio-guide-btn" class="audio-guide-btn" title="Включить экскурсию с гидом" aria-label="Гид">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="4"></circle>
+        <path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6"></path>
+        <path d="M17.5 8.5a4.5 4.5 0 0 1 0 5"></path>
+        <path d="M20.2 6a8 8 0 0 1 0 10"></path>
+      </svg>
+    </button>
+  </div>
 
   <!-- Кнопка полноэкранного режима (управляется через ENABLE_FULLSCREEN) -->
   <button type="button" id="fullscreen-toggle-btn" class="fullscreen-btn is-hidden" title="На полный экран" aria-label="На полный экран">
@@ -161,10 +221,27 @@
   </button>
 
   <!-- Водяной знак Wolf Studio -->
-  <a href="https://wolf-studio.ru" target="_blank" rel="noopener noreferrer" class="custom-wolf-watermark-bottom">
+  <a href="https://wolf-studio.ru/" target="_blank" rel="noopener noreferrer" class="custom-wolf-watermark-bottom">
     <img src="img/circle.png" class="wolf-watermark-bg" alt="">
     <img src="img/site.png" class="wolf-watermark-icon" alt="Wolf Studio">
   </a>
+  <div id="wolf-watermark-card" class="wm-contact-card is-hidden" aria-hidden="true"><button type="button" id="wm-card-close" class="wm-card-close" aria-label="Закрыть">&times;</button><div class="wm-card-title" id="wm-card-title">Заказать 3D-тур Wolf Studio</div><div class="wm-card-subtitle" id="wm-card-subtitle">Кирилл Бахарев</div><a href="https://wolf-studio.ru/" target="_blank" rel="noopener noreferrer" class="wm-card-link" id="wm-card-site">https://wolf-studio.ru/</a><a href="tel:+79059060419" class="wm-card-link" id="wm-card-phone">+79059060419</a><a href="mailto:wolf-studio@bk.ru" class="wm-card-link" id="wm-card-email">wolf-studio@bk.ru</a><div class="wm-card-custom is-hidden" id="wm-card-custom"></div><div class="wm-card-messengers" id="wm-card-messengers"><a data-wm-soc="tg" href="https://t.me/Werewolf3537" target="_blank" rel="noopener noreferrer" class="wm-msg-btn" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.5L2.5 10.8c-1.3.5-1.3 1.3-.2 1.6l4.9 1.5 11.3-7.1c.5-.3 1-.1.6.2l-9.2 8.3-.3 5c.5 0 .7-.2 1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.2-15.1c.3-1.3-.5-1.9-1.4-1.7z"/></svg></a><a data-wm-soc="wa" href="https://wa.me/79059060419" target="_blank" rel="noopener noreferrer" class="wm-msg-btn" title="WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.5-.2-1.1-.4-1.9-.7-3.3-1.4-5.4-4.7-5.6-4.9-.2-.2-1.3-1.8-1.3-3.4 0-1.6.8-2.4 1.1-2.7.3-.3.7-.4.9-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.4 1.1 2.6.1.2.1.4 0 .6-.1.2-.2.4-.4.6-.2.2-.4.4-.5.6-.2.2-.4.4-.2.7.2.4.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.8.4.2.6.1.8-.1.2-.2.9-1.1 1.2-1.4.2-.4.5-.3.8-.2.4.1 2.2 1 2.6 1.2.4.2.6.3.7.5.1.2.1.9-.1 1.6z"/></svg></a><a data-wm-soc="extra" href="https://max.ru/u/f9LHodD0cOKa7M2axwKT3jPzQ-QiKimcpIr7KFHmhdYVWxb_gKNwhKhZTfE" target="_blank" rel="noopener noreferrer" class="wm-msg-btn" title="Max"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></a></div><button type="button" id="wm-open-tutorial-btn" class="wm-tutorial-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Обучение по туру</span></button></div>
+
+  <!-- Развёрнутое пошаговое обучение по туру -->
+  <div id="tour-tutorial-modal" class="tut-backdrop is-hidden" aria-hidden="true">
+    <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-step-title">
+      <button type="button" id="tut-close-btn" class="tut-close-btn" aria-label="Закрыть">&times;</button>
+      <div class="tut-counter" id="tut-step-counter">Шаг 1 из 1</div>
+      <div class="tut-visual" id="tut-step-visual"></div>
+      <div class="tut-title" id="tut-step-title"></div>
+      <div class="tut-desc" id="tut-step-desc"></div>
+      <div class="tut-dots" id="tut-step-dots"></div>
+      <div class="tut-nav">
+        <button type="button" id="tut-prev-btn" class="tut-nav-btn tut-prev">← Назад</button>
+        <button type="button" id="tut-next-btn" class="tut-nav-btn tut-next">Далее →</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Мини-карта планировки -->
   <div id="mini-map-hint" class="map-open-hint-box">
@@ -179,11 +256,19 @@
   <button id="mini-map-toggle-btn" class="map-open-button">Планировка</button>
 
   <div id="mini-map-wrapper">
-    <div id="mini-map-close-btn">&times;</div>
-    <div class="map-inner">
-      <img src="img/plan.jpg" id="mini-map-img" alt="" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
-      <div id="mini-map-points"></div>
-      <div id="mini-map-dot"></div>
+    <button type="button" id="mini-map-close-btn" aria-label="Свернуть планировку">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div id="mini-map-floors" class="map-floors-bar is-hidden"></div>
+    <div id="mini-map-viewport" class="map-viewport">
+      <div id="mini-map-inner" class="map-inner">
+        <img src="img/plan.jpg" id="mini-map-img" alt="Планировка Маяковский Новокузнецк 3-комнатная 80м²" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
+        <div id="mini-map-points"></div>
+        <div id="mini-map-dot"></div>
+      </div>
     </div>
   </div>
 
