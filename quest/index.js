@@ -811,7 +811,7 @@
 
     var updateQuestHud = function() {
       if (qHudLabel) {
-        qHudLabel.textContent = 'Найдено: ' + foundCount + ' из ' + targetTotal;
+        qHudLabel.textContent = foundCount + ' из ' + targetTotal;
       }
     };
 
