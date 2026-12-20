@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>WolfEstate — Интерактивный выбор квартиры</title>
+  <style>
+    :root {
+      --accent: #ff8562;
+      --floor-fill: rgba(255, 133, 98, 0.34);
+      --floor-stroke: #ff8562;
+      --bg-glass: rgba(15, 20, 26, 0.82);
+      --arrow-bg: rgba(0, 0, 0, 0.5);
+      --arrow-border: rgba(255, 255, 255, 0.75);
+      --arrow-color: #ffffff;
+      --arrow-circle-desktop: 50px;
+      --arrow-circle-mobile: 42px;
+      --arrow-circle-iframe: 40px;
+      --arrow-pct-desktop: 42%;
+      --arrow-pct-mobile: 42%;
+      --arrow-pct-iframe: 42%;
+      --arrow-glow-color: rgba(255, 133, 98, 0.6);
+      --arrow-glow-size: 12px;
+      --top-tab-size-desktop: 13px;
+      --top-tab-size-mobile: 11px;
+      --top-tab-size-iframe: 11px;
+      --gp-width-desktop: 22vw;
+      --gp-width-mobile: 55vw;
+      --gp-width-iframe: 34vw;
+      --gp-border: rgba(255, 255, 255, 0.45);
+      --gp-title-size-desktop: 13px;
+      --gp-title-size-mobile: 12px;
+      --gp-title-size-iframe: 11px;
+      --gp-tab-size-desktop: 11px;
+      --gp-tab-size-mobile: 10px;
+      --gp-tab-size-iframe: 10px;
+      --gp-yard-size-desktop: 12px;
+      --gp-yard-size-mobile: 11px;
+      --gp-yard-size-iframe: 11px;
+      --gp-yard-color: #16a34a;
+      --gp-dot-size-desktop: 4.5cqw;
+      --gp-dot-size-mobile: 5.5cqw;
+      --gp-dot-size-iframe: 5cqw;
+      --gp-dot-color: #0284c7;
+      --gp-active-size-desktop: 6cqw;
+      --gp-active-size-mobile: 7.5cqw;
+      --gp-active-size-iframe: 7cqw;
+      --gp-active-color: #ff8562;
+      --gp-radar-w: 16cqw;
+      --gp-radar-h: 22cqw;
+      --gp-radar-color: #ff8562;
+      --gp-radar-opacity: 0.85;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #07090c; font-family: system-ui, -apple-system, sans-serif; color: #fff; user-select: none; }
+
+    #viewport { position: relative; width: 100%; height: 100%; overflow: hidden; cursor: grab; touch-action: none; perspective: 1100px; }
+    #viewport:active { cursor: grabbing; }
+    #cameraLayer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform-origin: center center; will-change: transform; }
+
+    /* Жёсткий контейнер по точным пропорциям рендера — SVG никогда не разъезжается */
+    #mediaWrap { position: relative; flex-shrink: 0; line-height: 0; overflow: hidden; }
+    .render-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+    #imgPrev { z-index: 1; opacity: 1; transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease, opacity 0.9s ease; }
+    #imgCurr { z-index: 2; opacity: 1; transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s ease; }
+    body.is-low-power #imgPrev, body.is-low-power #imgCurr { filter: none !important; }
+    #floorSvg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; }
+
+    .floor-poly { fill: transparent; stroke: transparent; stroke-width: 0.25; cursor: pointer; transition: fill 0.18s ease, stroke 0.18s ease; }
+    .floor-poly:hover, .floor-poly.is-active { fill: var(--floor-fill); stroke: var(--floor-stroke); stroke-width: 0.35; }
+
+    /* Верхняя панель кругов */
+    .top-bar { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 6px; background: var(--bg-glass); backdrop-filter: blur(10px); padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); max-width: 94vw; overflow-x: auto; }
+    .orbit-btn { background: transparent; color: #cbd5e1; border: none; padding: 0.55em 1.1em; border-radius: 8px; font-size: var(--top-tab-size-desktop); font-weight: 600; cursor: pointer; white-space: nowrap; transition: 0.2s; }
+    .orbit-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .orbit-btn.active { background: var(--accent); color: #fff; }
+    body.is-iframe .orbit-btn, body.pv-iframe .orbit-btn { font-size: var(--top-tab-size-iframe); }
+    body.pv-mobile .orbit-btn { font-size: var(--top-tab-size-mobile); }
+    body.pv-desktop .orbit-btn { font-size: var(--top-tab-size-desktop); }
+
+    /* Идеально центрированные круглые стрелки */
+    .nav-arrow { position: fixed; top: 50%; transform: translateY(-50%); z-index: 25; width: var(--arrow-circle-desktop); height: var(--arrow-circle-desktop); border-radius: 50%; background: var(--arrow-bg); backdrop-filter: blur(6px); border: 1.5px solid var(--arrow-border); color: var(--arrow-color); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; box-shadow: 0 0 var(--arrow-glow-size) var(--arrow-glow-color); }
+    .nav-arrow svg { width: var(--arrow-pct-desktop); height: var(--arrow-pct-desktop); fill: currentColor; display: block; }
+    body.is-iframe .nav-arrow, body.pv-iframe .nav-arrow { width: var(--arrow-circle-iframe); height: var(--arrow-circle-iframe); }
+    body.is-iframe .nav-arrow svg, body.pv-iframe .nav-arrow svg { width: var(--arrow-pct-iframe); height: var(--arrow-pct-iframe); }
+    body.pv-mobile .nav-arrow { width: var(--arrow-circle-mobile); height: var(--arrow-circle-mobile); }
+    body.pv-mobile .nav-arrow svg { width: var(--arrow-pct-mobile); height: var(--arrow-pct-mobile); }
+    body.pv-desktop .nav-arrow { width: var(--arrow-circle-desktop); height: var(--arrow-circle-desktop); }
+    body.pv-desktop .nav-arrow svg { width: var(--arrow-pct-desktop); height: var(--arrow-pct-desktop); }
+    .nav-arrow:hover { transform: translateY(-50%) scale(1.08); box-shadow: 0 0 calc(var(--arrow-glow-size) * 1.5) var(--arrow-glow-color); }
+    #prevViewBtn { left: 18px; }
+    #nextViewBtn { right: 18px; }
+
+    #floorTooltip { position: fixed; z-index: 40; pointer-events: none; background: var(--bg-glass); backdrop-filter: blur(8px); border: 1px solid var(--accent); padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 700; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+    #floorTooltip span { color: var(--accent); }
+
+    /* Мини-карта Генплана с лучами-радарами */
+    #genplanBox { position: fixed; bottom: 18px; left: 18px; z-index: 30; background: var(--bg-glass); backdrop-filter: blur(10px); border: 1.5px solid var(--gp-border); border-radius: 12px; padding: 7px; width: min(var(--gp-width-desktop), var(--gp-max-w, 90vw)); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
+    #genplanBox.is-collapsed { width: auto !important; padding: 0; }
+    body.is-iframe #genplanBox:not(.is-collapsed), body.pv-iframe #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-iframe), var(--gp-max-w, 90vw)); }
+    body.pv-mobile #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-mobile), var(--gp-max-w, 90vw)); }
+    body.pv-desktop #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-desktop), var(--gp-max-w, 90vw)); }
+
+    /* Вкладки кругов и кнопка тура двора внутри Генплана */
+    #gpOrbitsBar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .gp-orb-tab { flex: 1 1 auto; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #cbd5e1; border-radius: 6px; padding: 0.45em 0.65em; font-size: var(--gp-tab-size-desktop); font-weight: 600; cursor: pointer; text-align: center; white-space: nowrap; }
+    .gp-orb-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    #gpYardBtn { width: 100%; margin-top: 6px; background: var(--gp-yard-color); border: none; color: #fff; border-radius: 7px; padding: 0.55em 0.8em; font-size: var(--gp-yard-size-desktop); font-weight: 700; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 6px; }
+    #gpYardBtn:hover { filter: brightness(1.08); }
+    #genplanBox.is-collapsed #gpOrbitsBar, #genplanBox.is-collapsed #gpYardBtn { display: none !important; }
+    body.is-iframe .gp-orb-tab, body.pv-iframe .gp-orb-tab { font-size: var(--gp-tab-size-iframe); }
+    body.is-iframe #gpYardBtn, body.pv-iframe #gpYardBtn { font-size: var(--gp-yard-size-iframe); }
+    body.pv-mobile .gp-orb-tab { font-size: var(--gp-tab-size-mobile); }
+    body.pv-mobile #gpYardBtn { font-size: var(--gp-yard-size-mobile); }
+    body.pv-desktop .gp-orb-tab { font-size: var(--gp-tab-size-desktop); }
+    body.pv-desktop #gpYardBtn { font-size: var(--gp-yard-size-desktop); }
+    @keyframes gpDotPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.22); }
+    }
+    #genplanToggleBtn { width: 100%; background: transparent; border: none; color: #fff; font-size: var(--gp-title-size-desktop); font-weight: 600; padding: 7px 11px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    body.is-iframe #genplanToggleBtn { font-size: var(--gp-title-size-iframe); }
+    body.pv-desktop #genplanToggleBtn { font-size: var(--gp-title-size-desktop) !important; }
+    body.pv-mobile #genplanToggleBtn { font-size: var(--gp-title-size-mobile) !important; }
+    body.pv-iframe #genplanToggleBtn { font-size: var(--gp-title-size-iframe) !important; }
+    #genplanBody { position: relative; margin-top: 5px; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.12); touch-action: none; cursor: grab; }
+    #genplanBody:active { cursor: grabbing; }
+    #genplanBox.is-collapsed #genplanBody { display: none; }
+    #gpMapInner { position: relative; width: 100%; container-type: inline-size; transform-origin: center center; will-change: transform; }
+    #gpMiniImg { width: 100%; height: auto; display: block; pointer-events: none; }
+    .gp-cam-dot { position: absolute; width: var(--gp-dot-size-desktop); height: var(--gp-dot-size-desktop); transform: translate(-50%, -50%); cursor: pointer; z-index: 2; animation: gpDotPulse 2s infinite ease-in-out; }
+    .gp-cam-dot-core { position: relative; z-index: 2; width: 100%; height: 100%; border-radius: 50%; background: var(--gp-dot-color); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+    .gp-cam-dot.active { width: var(--gp-active-size-desktop); height: var(--gp-active-size-desktop); z-index: 4; animation: none; }
+    body.is-iframe .gp-cam-dot, body.pv-iframe .gp-cam-dot { width: var(--gp-dot-size-iframe); height: var(--gp-dot-size-iframe); }
+    body.is-iframe .gp-cam-dot.active, body.pv-iframe .gp-cam-dot.active { width: var(--gp-active-size-iframe); height: var(--gp-active-size-iframe); }
+    body.pv-mobile .gp-cam-dot { width: var(--gp-dot-size-mobile); height: var(--gp-dot-size-mobile); }
+    body.pv-mobile .gp-cam-dot.active { width: var(--gp-active-size-mobile); height: var(--gp-active-size-mobile); }
+    body.pv-desktop .gp-cam-dot { width: var(--gp-dot-size-desktop); height: var(--gp-dot-size-desktop); }
+    body.pv-desktop .gp-cam-dot.active { width: var(--gp-active-size-desktop); height: var(--gp-active-size-desktop); }
+    .gp-cam-dot.active .gp-cam-dot-core { background: var(--gp-active-color); box-shadow: 0 0 10px var(--gp-active-color); }
+    .gp-radar-cone { position: absolute; top: 50%; left: 50%; z-index: 1; width: var(--gp-radar-w); height: var(--gp-radar-h); transform-origin: top center; transform: translate(-50%, 0) rotate(var(--ang, 0deg)); background: linear-gradient(to bottom, var(--gp-radar-color) 0%, transparent 100%); opacity: var(--gp-radar-opacity); clip-path: polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%); pointer-events: none; }
+
+    /* Модальное окно поэтажного плана */
+    #floorModal { position: fixed; inset: 0; z-index: 80; background: rgba(5, 8, 12, 0.84); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .fm-card { width: 100%; max-width: 960px; max-height: 92vh; background: #11161d; border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.75); }
+    .fm-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 18px; border-bottom: 1px solid rgba(255,255,255,0.1); gap: 10px; }
+    .fm-title { font-size: 17px; font-weight: 700; }
+    .fm-title span { color: var(--accent); }
+    .fm-close { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.08); border: none; color: #fff; font-size: 18px; cursor: pointer; }
+    .fm-stage { position: relative; height: 54vh; min-height: 260px; background: #070a0e; overflow: hidden; cursor: grab; touch-action: none; display: flex; align-items: center; justify-content: center; }
+    .fm-stage:active { cursor: grabbing; }
+    #fmPlanImg { max-width: 94%; max-height: 94%; object-fit: contain; transform-origin: center center; pointer-events: none; }
+    .fm-zoom-bar { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; z-index: 5; }
+    .fm-zoom-btn { width: 34px; height: 34px; border-radius: 8px; background: rgba(15,20,26,0.88); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .fm-actions { padding: 14px 18px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: #0d1117; }
+    .fm-act-btn { padding: 11px 18px; border-radius: 9px; border: none; color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s; }
+    .fm-act-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+    /* Выбор 3D-тура и полноэкранный iframe тура */
+    #tourPickerBar { display: none; width: 100%; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .tour-pick-btn { padding: 8px 14px; border-radius: 7px; background: #1e293b; border: 1px solid #38bdf8; color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    #tourOverlay { position: fixed; inset: 0; z-index: 100; background: #000; display: none; }
+    #tourIframe { width: 100%; height: 100%; border: none; display: block; }
+    #tourBackBtn { position: fixed; top: 16px; left: 16px; z-index: 105; padding: 10px 16px; border-radius: 10px; background: rgba(15,20,26,0.9); backdrop-filter: blur(8px); border: 1.5px solid var(--accent); color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.65); }
+
+    @media (max-width: 768px) {
+      .nav-arrow { width: var(--arrow-circle-mobile); height: var(--arrow-circle-mobile); }
+      .nav-arrow svg { width: var(--arrow-pct-mobile); height: var(--arrow-pct-mobile); }
+      .orbit-btn { font-size: var(--top-tab-size-mobile); }
+      #prevViewBtn { left: 10px; } #nextViewBtn { right: 10px; }
+      #genplanBox { bottom: 12px; left: 12px; width: min(var(--gp-width-mobile), var(--gp-max-w, 92vw)); }
+      #genplanBox.is-collapsed { width: auto !important; }
+      .gp-cam-dot { width: var(--gp-dot-size-mobile); height: var(--gp-dot-size-mobile); }
+      .gp-cam-dot.active { width: var(--gp-active-size-mobile); height: var(--gp-active-size-mobile); }
+      #genplanToggleBtn { font-size: var(--gp-title-size-mobile); }
+      .gp-orb-tab { font-size: var(--gp-tab-size-mobile); }
+      #gpYardBtn { font-size: var(--gp-yard-size-mobile); }
+      .fm-stage { height: 46vh; }
+      .fm-act-btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar" id="orbitSwitcher"></div>
+
+  <button type="button" class="nav-arrow" id="prevViewBtn" title="Предыдущий ракурс">
+    <svg viewBox="0 0 24 24"><polygon points="15,4 7,12 15,20"/></svg>
+  </button>
+  <button type="button" class="nav-arrow" id="nextViewBtn" title="Следующий ракурс">
+    <svg viewBox="0 0 24 24"><polygon points="9,4 17,12 9,20"/></svg>
+  </button>
+
+  <div id="floorTooltip">Этаж <span id="tooltipFloorNum">1</span></div>
+
+  <div id="viewport">
+    <div id="cameraLayer">
+      <div id="mediaWrap">
+        <img id="imgPrev" class="render-layer" src="" alt="">
+        <img id="imgCurr" class="render-layer" src="" alt="">
+        <svg id="floorSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+  </div>
+
+  <div id="genplanBox" style="display:none;">
+    <button type="button" id="genplanToggleBtn">
+      <span id="gpTitleLabel">🗺️ Генплан</span>
+      <span id="gpArrow">▾</span>
+    </button>
+    <div id="genplanBody">
+      <div id="gpMapInner">
+        <img id="gpMiniImg" src="" alt="Генплан">
+        <div id="gpDotsContainer"></div>
+      </div>
+    </div>
+    <div id="gpOrbitsBar"></div>
+    <button type="button" id="gpYardBtn">🌳 3D-тур двора</button>
+  </div>
+
+  <div id="floorModal">
+    <div class="fm-card">
+      <div class="fm-head">
+        <div class="fm-title">Этаж <span id="fmFloorNum">1</span> <small id="fmPlanSub" style="color:#94a3b8;font-weight:500;font-size:13px;"></small></div>
+        <button type="button" class="fm-close" id="fmCloseBtn" title="Закрыть">✕</button>
+      </div>
+      <div class="fm-stage" id="fmStage">
+        <img id="fmPlanImg" src="" alt="Поэтажный план">
+        <div class="fm-zoom-bar">
+          <button type="button" class="fm-zoom-btn" id="fmZoomInBtn" title="Приблизить">+</button>
+          <button type="button" class="fm-zoom-btn" id="fmZoomOutBtn" title="Отдалить">−</button>
+          <button type="button" class="fm-zoom-btn" id="fmZoomResetBtn" title="Сброс">1:1</button>
+        </div>
+      </div>
+      <div class="fm-actions" id="fmActionsBox"></div>
+    </div>
+  </div>
+
+  <div id="tourOverlay">
+    <button type="button" id="tourBackBtn">← Назад</button>
+    <iframe id="tourIframe" src="about:blank" allowfullscreen></iframe>
+  </div>
+  <script>
+    let data = { settings: {}, genplan: {}, orbits: [], views: {} };
+    let curOrbitIdx = 0, curViewIdx = 0;
+
+    let cfg = {
+      minScale: 1.08,
+      maxScale: 2.5,
+      followCursor: true,
+      cursorSpeed: 0.02,
+      transitionSpeed: 0.9
+    };
+
+    let scale = 1.08, targetScale = 1.08;
+    let panX = 0, panY = 0, targetPanX = 0, targetPanY = 0;
+    let zoomBoostFrames = 0;
+    let isDragging = false, startX = 0, startY = 0, dragMoved = false, imgAspect = 16 / 9;
+    let activePointers = new Map(), lastPinchDist = 0, basePanX = 0, basePanY = 0;
+
+    const viewport = document.getElementById('viewport');
+    const camLayer = document.getElementById('cameraLayer');
+    const mediaWrap = document.getElementById('mediaWrap');
+    const imgPrev = document.getElementById('imgPrev');
+    const imgCurr = document.getElementById('imgCurr');
+    const floorSvg = document.getElementById('floorSvg');
+    const tooltip = document.getElementById('floorTooltip');
+
+    // Жёсткая подгонка контейнера под пропорции картинки (cover без сдвига SVG)
+    let gpAspect = 1.4;
+    function fitGenplanBounds() {
+      const vw = viewport.clientWidth || window.innerWidth;
+      const vh = viewport.clientHeight || window.innerHeight;
+      const topBar = document.getElementById('orbitSwitcher');
+      const topClear = (topBar && topBar.style.display !== 'none') ? (topBar.offsetTop + topBar.offsetHeight + 10) : 16;
+      const bottomMargin = vw <= 768 ? 12 : 18;
+      const sideMargin = vw <= 768 ? 24 : 36;
+      const gpChromeH = 88;
+      const maxImgH = Math.max(80, vh - topClear - bottomMargin - gpChromeH);
+      const maxByH = Math.floor(maxImgH * gpAspect + 16);
+      const maxByW = Math.max(160, vw - sideMargin);
+      document.documentElement.style.setProperty('--gp-max-w', Math.min(maxByH, maxByW) + 'px');
+    }
+
+    function fitMediaWrap() {
+      const vw = viewport.clientWidth || window.innerWidth;
+      const vh = viewport.clientHeight || window.innerHeight;
+      if (vw / vh > imgAspect) {
+        mediaWrap.style.width = vw + 'px';
+        mediaWrap.style.height = (vw / imgAspect) + 'px';
+      } else {
+        mediaWrap.style.height = vh + 'px';
+        mediaWrap.style.width = (vh * imgAspect) + 'px';
+      }
+      clampTarget();
+      fitGenplanBounds();
+    }
+    window.addEventListener('resize', fitMediaWrap);
+
+    function getBounds(sc) {
+      const vw = viewport.clientWidth, vh = viewport.clientHeight;
+      const mw = mediaWrap.offsetWidth || vw, mh = mediaWrap.offsetHeight || vh;
+      return {
+        maxX: Math.max(0, (mw * sc - vw) / 2),
+        maxY: Math.max(0, (mh * sc - vh) / 2)
+      };
+    }
+
+    function clampTarget() {
+      const b = getBounds(targetScale);
+      targetPanX = Math.max(-b.maxX, Math.min(b.maxX, targetPanX));
+      targetPanY = Math.max(-b.maxY, Math.min(b.maxY, targetPanY));
+    }
+
+    const isMobileClient = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || Math.min(window.screen.width, window.screen.height) <= 820;
+    if (isMobileClient) document.body.classList.add('is-low-power');
+    const resolvedSrcCache = new Map();
+
+    function resolveBestRenderUrl(fileName) {
+      const enc = encodeURIComponent(fileName);
+      const fullUrl = 'img/' + enc;
+      if (!isMobileClient) return Promise.resolve({ main: fullUrl, lq: 'img/lq/' + enc });
+      if (resolvedSrcCache.has(fileName)) return Promise.resolve(resolvedSrcCache.get(fileName));
+      return new Promise((resolve) => {
+        const probe = new Image();
+        const mobUrl = 'img/mob/' + enc;
+        const lqUrl = 'img/lq/' + enc;
+        probe.onload = () => { const res = { main: mobUrl, lq: lqUrl }; resolvedSrcCache.set(fileName, res); resolve(res); };
+        probe.onerror = () => { const res = { main: fullUrl, lq: '' }; resolvedSrcCache.set(fileName, res); resolve(res); };
+        probe.src = mobUrl;
+      });
+    }
+
+    function animateCamera() {
+      if (isTourOpen) { requestAnimationFrame(animateCamera); return; }
+      if (zoomBoostFrames > 0) zoomBoostFrames--;
+      const sp = isDragging ? 0.18 : (zoomBoostFrames > 0 ? 0.22 : cfg.cursorSpeed);
+      scale += (targetScale - scale) * 0.22;
+      panX += (targetPanX - panX) * sp;
+      panY += (targetPanY - panY) * sp;
+
+      const b = getBounds(scale);
+      const safeX = Math.max(-b.maxX, Math.min(b.maxX, panX));
+      const safeY = Math.max(-b.maxY, Math.min(b.maxY, panY));
+
+      camLayer.style.transform =
+        'translate3d(' + safeX.toFixed(2) + 'px,' + safeY.toFixed(2) + 'px,0) ' +
+        'scale(' + scale.toFixed(4) + ')';
+
+      requestAnimationFrame(animateCamera);
+    }
+    requestAnimationFrame(animateCamera);
+    viewport.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        isDragging = true; dragMoved = false; startX = e.clientX; startY = e.clientY;
+        targetPanX = panX; targetPanY = panY;
+      } else if (activePointers.size === 2) {
+        isDragging = false; dragMoved = true;
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    viewport.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (tooltip.style.display === 'block' && e.pointerType === 'mouse') {
+        tooltip.style.left = (e.clientX + 14) + 'px';
+        tooltip.style.top = (e.clientY - 28) + 'px';
+      }
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist > 0 && dist > 0) {
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          zoomAt(targetScale * (dist / lastPinchDist), midX, midY);
+        }
+        lastPinchDist = dist;
+        return;
+      }
+      if (isDragging) {
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 6) dragMoved = true;
+        targetPanX += dx; targetPanY += dy;
+        basePanX = targetPanX; basePanY = targetPanY;
+        startX = e.clientX; startY = e.clientY;
+        clampTarget();
+      } else if (cfg.followCursor && e.pointerType === 'mouse' && zoomBoostFrames === 0) {
+        const b = getBounds(targetScale);
+        const nx = (e.clientX / viewport.clientWidth - 0.5) * 2;
+        const ny = (e.clientY / viewport.clientHeight - 0.5) * 2;
+        if (Math.abs(targetScale - cfg.minScale) < 0.03) {
+          targetPanX = -nx * b.maxX * 0.92;
+          targetPanY = -ny * b.maxY * 0.92;
+        } else {
+          targetPanX = basePanX - nx * Math.min(b.maxX, 65);
+          targetPanY = basePanY - ny * Math.min(b.maxY, 45);
+          clampTarget();
+        }
+      }
+    });
+
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = 0;
+      if (activePointers.size === 0) { isDragging = false; clampTarget(); }
+    };
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
+
+    function zoomAt(nextScale, clientX, clientY) {
+      const prev = scale;
+      nextScale = Math.max(cfg.minScale, Math.min(cfg.maxScale, nextScale));
+      if (Math.abs(nextScale - prev) < 0.001) return;
+
+      zoomBoostFrames = 35;
+      const rect = viewport.getBoundingClientRect();
+      const cx = (clientX - rect.left) - rect.width / 2;
+      const cy = (clientY - rect.top) - rect.height / 2;
+      const ratio = nextScale / prev;
+
+      targetPanX = cx - (cx - panX) * ratio;
+      targetPanY = cy - (cy - panY) * ratio;
+      targetScale = nextScale;
+      clampTarget();
+      basePanX = targetPanX;
+      basePanY = targetPanY;
+    }
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomAt(targetScale * (e.deltaY < 0 ? 1.18 : 0.84), e.clientX, e.clientY);
+    }, { passive: false });
+
+    function stepView(dir) {
+      const orb = data.orbits[curOrbitIdx];
+      if (!orb || !orb.views.length) return;
+      curViewIdx = (curViewIdx + dir + orb.views.length) % orb.views.length;
+      renderScene(dir > 0 ? 'slideRight' : 'slideLeft');
+    }
+
+    document.getElementById('prevViewBtn').onclick = () => stepView(-1);
+    document.getElementById('nextViewBtn').onclick = () => stepView(1);
+
+       let fmScale = 1, fmPanX = 0, fmPanY = 0, fmDrag = false, fmSX = 0, fmSY = 0;
+    const fmStage = document.getElementById('fmStage');
+    const fmPlanImg = document.getElementById('fmPlanImg');
+
+    function applyFmTransform() {
+      if (fmScale <= 1) { fmPanX = 0; fmPanY = 0; }
+      fmPlanImg.style.transform = 'translate(' + fmPanX + 'px,' + fmPanY + 'px) scale(' + fmScale + ')';
+    }
+    document.getElementById('fmZoomInBtn').onclick = () => { fmScale = Math.min(4, fmScale * 1.25); applyFmTransform(); };
+    document.getElementById('fmZoomOutBtn').onclick = () => { fmScale = Math.max(1, fmScale * 0.8); applyFmTransform(); };
+    document.getElementById('fmZoomResetBtn').onclick = () => { fmScale = 1; applyFmTransform(); };
+    fmStage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      fmScale = Math.max(1, Math.min(4, fmScale * (e.deltaY < 0 ? 1.18 : 0.84)));
+      applyFmTransform();
+    }, { passive: false });
+    fmStage.addEventListener('pointerdown', (e) => { fmDrag = true; fmSX = e.clientX - fmPanX; fmSY = e.clientY - fmPanY; fmStage.setPointerCapture(e.pointerId); });
+    fmStage.addEventListener('pointermove', (e) => { if (fmDrag && fmScale > 1) { fmPanX = e.clientX - fmSX; fmPanY = e.clientY - fmSY; applyFmTransform(); } });
+    fmStage.addEventListener('pointerup', () => { fmDrag = false; });
+
+    let isTourOpen = false;
+    function openTourOverlay(url, backLabel) {
+      if (!url) return;
+      isTourOpen = true;
+      imgPrev.removeAttribute('src');
+      document.getElementById('tourBackBtn').textContent = backLabel || '← Назад';
+      document.getElementById('tourIframe').src = url;
+      document.getElementById('tourOverlay').style.display = 'block';
+    }
+    document.getElementById('tourBackBtn').onclick = () => {
+      isTourOpen = false;
+      document.getElementById('tourOverlay').style.display = 'none';
+      document.getElementById('tourIframe').src = 'about:blank';
+    };
+
+    function handleDeveloperAction(btnCfg) {
+      const rawUrl = String((btnCfg && btnCfg.url) || '').trim();
+      if (!rawUrl) return;
+      if (btnCfg.mode !== 'blank' && window.self !== window.top && rawUrl.indexOf('#') !== -1) {
+        const baseTarget = rawUrl.split('#')[0].replace(/\/+$/, '');
+        const refBase = String(document.referrer || '').split('#')[0].split('?')[0].replace(/\/+$/, '');
+        if (refBase && baseTarget && refBase === baseTarget) {
+          try { window.top.location.href = rawUrl; return; } catch (e) {}
+        }
+      }
+      window.open(rawUrl, '_blank', 'noopener');
+    }
+
+    function matchFloorRule(ruleStr, floorVal) {
+      const clean = String(ruleStr || '').trim();
+      if (!clean) return true;
+      const num = parseInt(String(floorVal || '').trim(), 10);
+      return clean.split(',').some(part => {
+        const s = part.trim();
+        if (!s) return false;
+        if (s.indexOf('-') !== -1 && !isNaN(num)) {
+          const [a, b] = s.split('-').map(x => parseInt(x.trim(), 10));
+          return !isNaN(a) && !isNaN(b) && num >= Math.min(a, b) && num <= Math.max(a, b);
+        }
+        return s.toLowerCase() === String(floorVal || '').trim().toLowerCase();
+      });
+    }
+
+    function openFloorModal(floorLabel) {
+      const fc = data.floorConfig || {};
+      const orb = data.orbits[curOrbitIdx];
+      const orbId = orb ? orb.id : '';
+      const plans = Array.isArray(fc.plans) ? fc.plans : [];
+      const matched = plans.find(p => {
+        const orbOk = !Array.isArray(p.orbitIds) || !p.orbitIds.length || p.orbitIds.includes(orbId);
+        return orbOk && matchFloorRule(p.floors, floorLabel);
+      }) || plans[0];
+
+      const imgFile = (matched && matched.image) || fc.fallbackImage || '';
+      if (!imgFile) return;
+
+      document.getElementById('fmFloorNum').textContent = floorLabel;
+      document.getElementById('fmPlanSub').textContent = (matched && matched.title) ? ('· ' + matched.title) : '';
+      fmPlanImg.src = 'img/' + encodeURIComponent(imgFile);
+      fmScale = 1; applyFmTransform();
+
+      const actBox = document.getElementById('fmActionsBox');
+      actBox.innerHTML = '';
+
+      const validTours = (matched && Array.isArray(matched.tours)) ? matched.tours.filter(t => t && t.url) : [];
+      if (validTours.length) {
+        const tBtn = document.createElement('button');
+        tBtn.type = 'button'; tBtn.className = 'fm-act-btn';
+        tBtn.style.background = '#16a34a';
+        tBtn.textContent = (matched.tourBtnText || '🥽 Смотреть 3D-тур квартиры');
+        tBtn.onclick = () => {
+          if (validTours.length === 1) {
+            openTourOverlay(validTours[0].url, '← Назад к планировке');
+          } else {
+            const picker = document.getElementById('tourPickerBar');
+            picker.style.display = picker.style.display === 'flex' ? 'none' : 'flex';
+          }
+        };
+        actBox.appendChild(tBtn);
+      }
+
+      const devBtns = (matched && Array.isArray(matched.buttons)) ? matched.buttons : [];
+      devBtns.forEach(b => {
+        if (!b || !b.text) return;
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'fm-act-btn';
+        btn.style.background = b.color || 'var(--accent)';
+        btn.textContent = b.text;
+        btn.onclick = () => handleDeveloperAction(b);
+        actBox.appendChild(btn);
+      });
+
+      if (validTours.length > 1) {
+        const picker = document.createElement('div');
+        picker.id = 'tourPickerBar';
+        validTours.forEach(t => {
+          const tb = document.createElement('button');
+          tb.type = 'button'; tb.className = 'tour-pick-btn';
+          tb.textContent = t.name || '3D-тур';
+          tb.onclick = () => openTourOverlay(t.url, '← Назад к планировке');
+          picker.appendChild(tb);
+        });
+        actBox.appendChild(picker);
+      }
+
+      document.getElementById('floorModal').style.display = 'flex';
+    }
+
+    document.getElementById('fmCloseBtn').onclick = () => { document.getElementById('floorModal').style.display = 'none'; };
+    document.getElementById('floorModal').addEventListener('click', (e) => {
+      if (e.target.id === 'floorModal') document.getElementById('floorModal').style.display = 'none';
+    });
+
+    function switchOrbitByIndex(idx) {
+      if (idx === curOrbitIdx || !data.orbits[idx]) return;
+      const zoomDir = idx > curOrbitIdx ? 'zoomIn' : 'zoomOut';
+      curOrbitIdx = idx; curViewIdx = 0;
+      renderOrbitTabs(); renderScene(zoomDir);
+    }
+
+    function renderOrbitTabs() {
+      const bar = document.getElementById('orbitSwitcher');
+      bar.innerHTML = '';
+      if (!data.orbits || data.orbits.length <= 1) { bar.style.display = 'none'; return; }
+      bar.style.display = 'flex';
+      data.orbits.forEach((orb, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'orbit-btn' + (idx === curOrbitIdx ? ' active' : '');
+        b.textContent = orb.name || ('Круг ' + (idx + 1));
+        b.onclick = () => switchOrbitByIndex(idx);
+        bar.appendChild(b);
+      });
+    }
+
+    function renderGenplan() {
+      const box = document.getElementById('genplanBox');
+      const showGp = (!data.settings || data.settings.enableGenplan !== false) && data.genplan && data.genplan.image;
+      if (!showGp) { box.style.display = 'none'; return; }
+      box.style.display = 'block';
+      const gpImgEl = document.getElementById('gpMiniImg');
+      gpImgEl.onload = () => {
+        if (gpImgEl.naturalWidth && gpImgEl.naturalHeight) {
+          gpAspect = gpImgEl.naturalWidth / gpImgEl.naturalHeight;
+          fitGenplanBounds();
+        }
+      };
+      gpImgEl.src = 'img/' + encodeURIComponent(data.genplan.image);
+      if (gpImgEl.complete && gpImgEl.naturalWidth) {
+        gpAspect = gpImgEl.naturalWidth / gpImgEl.naturalHeight;
+      }
+      fitGenplanBounds();
+
+      const gpOrbs = document.getElementById('gpOrbitsBar');
+      gpOrbs.innerHTML = '';
+      if (Array.isArray(data.orbits) && data.orbits.length > 1) {
+        data.orbits.forEach((o, idx) => {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.className = 'gp-orb-tab' + (idx === curOrbitIdx ? ' active' : '');
+          tab.textContent = o.name || ('Круг ' + (idx + 1));
+          tab.onclick = (e) => { e.stopPropagation(); switchOrbitByIndex(idx); };
+          gpOrbs.appendChild(tab);
+        });
+      }
+
+      const yardBtn = document.getElementById('gpYardBtn');
+      const yardUrl = (data.genplan && data.genplan.yardTourUrl) ? data.genplan.yardTourUrl.trim() : '';
+      if (yardUrl) {
+        yardBtn.style.display = 'flex';
+        yardBtn.textContent = data.genplan.yardTourTitle || '🌳 3D-тур двора';
+        yardBtn.onclick = (e) => { e.stopPropagation(); openTourOverlay(yardUrl, '← Вернуться на обзор ЖК'); };
+      } else {
+        yardBtn.style.display = 'none';
+      }
+
+      const dots = document.getElementById('gpDotsContainer');
+      dots.innerHTML = '';
+      const orb = data.orbits[curOrbitIdx];
+      if (!orb) return;
+      orb.views.forEach((v, idx) => {
+        if (!v.mapPos) return;
+        const isAct = idx === curViewIdx;
+        const d = document.createElement('div');
+        d.className = 'gp-cam-dot' + (isAct ? ' active' : '');
+        d.style.left = v.mapPos.x + '%'; d.style.top = v.mapPos.y + '%';
+        if (isAct) {
+          const cone = document.createElement('div');
+          cone.className = 'gp-radar-cone';
+          cone.style.setProperty('--ang', (v.angle || 0) + 'deg');
+          d.appendChild(cone);
+        }
+        const core = document.createElement('div');
+        core.className = 'gp-cam-dot-core';
+        d.appendChild(core);
+        d.onclick = (e) => { e.stopPropagation(); if (gpMoved) return; curViewIdx = idx; renderScene('fade'); };
+        dots.appendChild(d);
+      });
+    }
+
+
+    let gpZoom = 1, gpPanX = 0, gpPanY = 0, gpDrag = false, gpSX = 0, gpSY = 0, gpMoved = false;
+    const gpBodyEl = document.getElementById('genplanBody');
+    const gpInnerEl = document.getElementById('gpMapInner');
+
+    function applyGpMapTransform() {
+      if (gpZoom <= 1) { gpPanX = 0; gpPanY = 0; }
+      else {
+        const bw = gpBodyEl.clientWidth || 200, bh = gpBodyEl.clientHeight || 150;
+        const maxX = (bw * gpZoom - bw) / 2, maxY = (bh * gpZoom - bh) / 2;
+        gpPanX = Math.max(-maxX, Math.min(maxX, gpPanX));
+        gpPanY = Math.max(-maxY, Math.min(maxY, gpPanY));
+      }
+      gpInnerEl.style.transform = 'translate(' + gpPanX.toFixed(1) + 'px,' + gpPanY.toFixed(1) + 'px) scale(' + gpZoom.toFixed(3) + ')';
+    }
+    gpBodyEl.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const prev = gpZoom;
+      const next = Math.max(1, Math.min(4.5, prev * (e.deltaY < 0 ? 1.2 : 0.82)));
+      if (next === prev) return;
+      const r = gpBodyEl.getBoundingClientRect();
+      const cx = e.clientX - (r.left + r.width / 2);
+      const cy = e.clientY - (r.top + r.height / 2);
+      const ratio = next / prev;
+      gpPanX = cx - (cx - gpPanX) * ratio;
+      gpPanY = cy - (cy - gpPanY) * ratio;
+      gpZoom = next;
+      applyGpMapTransform();
+    }, { passive: false });
+    gpBodyEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); gpDrag = true; gpMoved = false;
+      gpSX = e.clientX - gpPanX; gpSY = e.clientY - gpPanY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!gpDrag) return;
+      if (Math.hypot(e.clientX - gpSX - gpPanX, e.clientY - gpSY - gpPanY) > 4) gpMoved = true;
+      if (gpZoom > 1) { gpPanX = e.clientX - gpSX; gpPanY = e.clientY - gpSY; applyGpMapTransform(); }
+    });
+    window.addEventListener('pointerup', () => { gpDrag = false; });
+
+    document.getElementById('genplanToggleBtn').onclick = () => {
+      const box = document.getElementById('genplanBox');
+      box.classList.toggle('is-collapsed');
+      document.getElementById('gpArrow').textContent = box.classList.contains('is-collapsed') ? '▴' : '▾';
+    };
+
+    function renderScene(transitionMode) {
+      const orb = data.orbits[curOrbitIdx];
+      if (!orb || !orb.views.length) return;
+      const view = orb.views[curViewIdx] || orb.views[0];
+      const multi = orb.views.length > 1;
+      document.getElementById('prevViewBtn').style.display = multi ? 'flex' : 'none';
+      document.getElementById('nextViewBtn').style.display = multi ? 'flex' : 'none';
+
+      targetScale = cfg.minScale; targetPanX = 0; targetPanY = 0;
+
+      const dur = cfg.transitionSpeed || 0.9;
+      clearTimeout(window._prevResetTid);
+      if (imgCurr.getAttribute('src')) {
+        imgPrev.style.transition = 'none';
+        imgPrev.style.transform = 'translateX(0%) scale(1)';
+        imgPrev.style.filter = 'blur(0px)';
+        imgPrev.src = imgCurr.src;
+      }
+
+      imgCurr.onload = null;
+      imgCurr.style.transition = 'none';
+      imgCurr.style.opacity = '0';
+      const inShift = transitionMode === 'slideRight' ? '6%' : (transitionMode === 'slideLeft' ? '-6%' : '0%');
+      const inScale = transitionMode === 'zoomIn' ? '0.90' : (transitionMode === 'zoomOut' ? '1.14' : '1');
+      imgCurr.style.transform = 'translateX(' + inShift + ') scale(' + inScale + ')';
+      imgCurr.style.filter = 'blur(10px)';
+
+      const startTransition = () => {
+        if (imgCurr.naturalWidth && imgCurr.naturalHeight) {
+          imgAspect = imgCurr.naturalWidth / imgCurr.naturalHeight;
+          fitMediaWrap();
+        }
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const outShift = transitionMode === 'slideRight' ? '-5%' : (transitionMode === 'slideLeft' ? '5%' : '0%');
+            const outBlur = (transitionMode === 'slideRight' || transitionMode === 'slideLeft') ? 'blur(10px)' : 'blur(4px)';
+            imgPrev.style.transition = 'transform ' + dur + 's cubic-bezier(0.22, 1, 0.36, 1), filter ' + (dur * 0.5) + 's ease';
+            imgPrev.style.transform = 'translateX(' + outShift + ')';
+            imgPrev.style.filter = outBlur;
+
+            imgCurr.style.transition = 'opacity ' + dur + 's ease, transform ' + (dur * 1.1) + 's cubic-bezier(0.22, 1, 0.36, 1), filter ' + (dur * 0.85) + 's ease';
+            imgCurr.style.opacity = '1';
+            imgCurr.style.transform = 'translateX(0%) scale(1)';
+            imgCurr.style.filter = 'blur(0px)';
+
+            window._prevResetTid = setTimeout(() => {
+              imgPrev.style.transition = 'none';
+              imgPrev.style.transform = 'none';
+              imgPrev.style.filter = 'none';
+            }, dur * 1050);
+          });
+        });
+      };
+
+      const renderToken = (window._renderToken = (window._renderToken || 0) + 1);
+      resolveBestRenderUrl(view.image).then((urls) => {
+        if (renderToken !== window._renderToken) return;
+        if (urls.lq) {
+          const lqProbe = new Image();
+          lqProbe.onload = () => {
+            if (renderToken === window._renderToken && imgCurr.style.opacity === '0') {
+              imgCurr.src = urls.lq;
+              startTransition();
+            }
+          };
+          lqProbe.src = urls.lq;
+        }
+        const hdLoader = new Image();
+        hdLoader.onload = () => {
+          if (renderToken !== window._renderToken) return;
+          imgCurr.src = urls.main;
+          if (imgCurr.style.opacity === '0') startTransition();
+          else if (imgCurr.naturalWidth && imgCurr.naturalHeight) {
+            imgAspect = imgCurr.naturalWidth / imgCurr.naturalHeight;
+            fitMediaWrap();
+          }
+        };
+        hdLoader.src = urls.main;
+      });
+
+      floorSvg.innerHTML = '';
+      const zones = (data.views && data.views[view.image]) || [];
+      zones.forEach(z => {
+        const poly = document.createElementNS(floorSvg.namespaceURI, 'polygon');
+        poly.setAttribute('points', z.points.map(p => p[0] + ',' + p[1]).join(' '));
+        poly.setAttribute('class', 'floor-poly');
+        poly.addEventListener('pointerenter', () => {
+          document.getElementById('tooltipFloorNum').textContent = z.label || z.id;
+          tooltip.style.display = 'block';
+        });
+        poly.addEventListener('pointerleave', () => { tooltip.style.display = 'none'; });
+        poly.addEventListener('click', (e) => {
+          if (dragMoved) return;
+          e.stopPropagation();
+          openFloorModal(z.label || z.id);
+        });
+        floorSvg.appendChild(poly);
+      });
+
+      renderGenplan();
+    }
+
+    function applySettings(s) {
+      if (!s) return;
+      if (s.minScale != null) cfg.minScale = parseFloat(s.minScale);
+      if (s.maxScale != null) cfg.maxScale = parseFloat(s.maxScale);
+      if (s.followCursor != null) cfg.followCursor = Boolean(s.followCursor);
+      if (s.cursorSpeed != null) cfg.cursorSpeed = parseFloat(s.cursorSpeed);
+      if (s.fovWarp != null) cfg.fovWarp = parseFloat(s.fovWarp);
+      if (s.transitionSpeed != null) cfg.transitionSpeed = parseFloat(s.transitionSpeed);
+      const r = document.documentElement.style;
+      if (s.accentColor) r.setProperty('--accent', s.accentColor);
+      if (s.floorFill) r.setProperty('--floor-fill', s.floorFill);
+      if (s.floorStroke) r.setProperty('--floor-stroke', s.floorStroke);
+      if (s.arrowBg) r.setProperty('--arrow-bg', s.arrowBg);
+      if (s.arrowBorder) r.setProperty('--arrow-border', s.arrowBorder);
+      if (s.arrowColor) r.setProperty('--arrow-color', s.arrowColor);
+      if (s.arrowCircleDesktop) r.setProperty('--arrow-circle-desktop', s.arrowCircleDesktop + 'px');
+      if (s.arrowCircleMobile) r.setProperty('--arrow-circle-mobile', s.arrowCircleMobile + 'px');
+      if (s.arrowCircleIframe) r.setProperty('--arrow-circle-iframe', s.arrowCircleIframe + 'px');
+      if (s.arrowPctDesktop) r.setProperty('--arrow-pct-desktop', s.arrowPctDesktop + '%');
+      if (s.arrowPctMobile) r.setProperty('--arrow-pct-mobile', s.arrowPctMobile + '%');
+      if (s.arrowPctIframe) r.setProperty('--arrow-pct-iframe', s.arrowPctIframe + '%');
+      if (s.topTabSizeDesktop) r.setProperty('--top-tab-size-desktop', s.topTabSizeDesktop + 'px');
+      if (s.topTabSizeMobile) r.setProperty('--top-tab-size-mobile', s.topTabSizeMobile + 'px');
+      if (s.topTabSizeIframe) r.setProperty('--top-tab-size-iframe', s.topTabSizeIframe + 'px');
+      if (s.arrowGlowColor) r.setProperty('--arrow-glow-color', s.arrowGlowColor);
+      if (s.arrowGlowSize != null) r.setProperty('--arrow-glow-size', s.arrowGlowSize + 'px');
+      if (s.gpWidthDesktop) r.setProperty('--gp-width-desktop', s.gpWidthDesktop + 'vw');
+      if (s.gpWidthMobile) r.setProperty('--gp-width-mobile', s.gpWidthMobile + 'vw');
+      if (s.gpWidthIframe) r.setProperty('--gp-width-iframe', s.gpWidthIframe + 'vw');
+      if (s.gpBorder) r.setProperty('--gp-border', s.gpBorder);
+      if (s.gpTitleText != null) document.getElementById('gpTitleLabel').textContent = s.gpTitleText || '🗺️ Генплан';
+      if (s.gpTitleSizeDesktop) r.setProperty('--gp-title-size-desktop', s.gpTitleSizeDesktop + 'px');
+      if (s.gpTitleSizeMobile) r.setProperty('--gp-title-size-mobile', s.gpTitleSizeMobile + 'px');
+      if (s.gpTitleSizeIframe) r.setProperty('--gp-title-size-iframe', s.gpTitleSizeIframe + 'px');
+      if (s.gpTabSizeDesktop) r.setProperty('--gp-tab-size-desktop', s.gpTabSizeDesktop + 'px');
+      if (s.gpTabSizeMobile) r.setProperty('--gp-tab-size-mobile', s.gpTabSizeMobile + 'px');
+      if (s.gpTabSizeIframe) r.setProperty('--gp-tab-size-iframe', s.gpTabSizeIframe + 'px');
+      if (s.gpYardSizeDesktop) r.setProperty('--gp-yard-size-desktop', s.gpYardSizeDesktop + 'px');
+      if (s.gpYardSizeMobile) r.setProperty('--gp-yard-size-mobile', s.gpYardSizeMobile + 'px');
+      if (s.gpYardSizeIframe) r.setProperty('--gp-yard-size-iframe', s.gpYardSizeIframe + 'px');
+      if (window.self !== window.top) document.body.classList.add('is-iframe');
+      if (s.gpYardColor) r.setProperty('--gp-yard-color', s.gpYardColor);
+      if (s.gpDotSizeDesktop != null) r.setProperty('--gp-dot-size-desktop', s.gpDotSizeDesktop + 'cqw');
+      if (s.gpDotSizeMobile != null) r.setProperty('--gp-dot-size-mobile', s.gpDotSizeMobile + 'cqw');
+      if (s.gpDotSizeIframe != null) r.setProperty('--gp-dot-size-iframe', s.gpDotSizeIframe + 'cqw');
+      if (s.gpDotColor) r.setProperty('--gp-dot-color', s.gpDotColor);
+      if (s.gpActiveSizeDesktop != null) r.setProperty('--gp-active-size-desktop', s.gpActiveSizeDesktop + 'cqw');
+      if (s.gpActiveSizeMobile != null) r.setProperty('--gp-active-size-mobile', s.gpActiveSizeMobile + 'cqw');
+      if (s.gpActiveSizeIframe != null) r.setProperty('--gp-active-size-iframe', s.gpActiveSizeIframe + 'cqw');
+      if (s.gpActiveColor) r.setProperty('--gp-active-color', s.gpActiveColor);
+      if (s.gpRadarW != null) r.setProperty('--gp-radar-w', s.gpRadarW + 'cqw');
+      if (s.gpRadarH != null) r.setProperty('--gp-radar-h', s.gpRadarH + 'cqw');
+      if (s.gpRadarColor) r.setProperty('--gp-radar-color', s.gpRadarColor);
+      if (s.gpRadarOpacity != null) r.setProperty('--gp-radar-opacity', s.gpRadarOpacity);
+      const gpBox = document.getElementById('genplanBox');
+      if (!s._isLivePreview) {
+        if (s.gpOpenOnStart === false) {
+          gpBox.classList.add('is-collapsed');
+          document.getElementById('gpArrow').textContent = '▴';
+        } else {
+          gpBox.classList.remove('is-collapsed');
+          document.getElementById('gpArrow').textContent = '▾';
+        }
+      }
+      if (s._previewMode) {
+        document.body.classList.remove('pv-desktop', 'pv-mobile', 'pv-iframe');
+        document.body.classList.add('pv-' + s._previewMode);
+      }
+      scale = targetScale = cfg.minScale;
+      fitMediaWrap();
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'WOLF_ESTATE_PREVIEW_CFG') {
+        const st = Object.assign({}, e.data.settings, { _isLivePreview: true, _previewMode: e.data.previewMode || 'desktop' });
+        applySettings(st);
+      }
+    });
+
+    async function boot() {
+      try {
+        const res = await fetch('/api/estate-data');
+        if (!res.ok) throw new Error();
+        data = await res.json();
+      } catch (e) {
+        data = await (await fetch('estate-data.json?t=' + Date.now())).json();
+      }
+      applySettings(data.settings);
+      renderOrbitTabs();
+      renderScene('fade');
+    }
+    boot();
+  </script>
+</body>
+</html>
