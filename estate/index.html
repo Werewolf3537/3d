@@ -9,6 +9,14 @@
       --accent: #ff8562;
       --floor-fill: rgba(255, 133, 98, 0.34);
       --floor-stroke: #ff8562;
+      --floor-stroke-w: 0.35;
+      --floor-glow-color: rgba(255, 133, 98, 0.75);
+      --floor-glow-size: 8px;
+      --liter-fill: rgba(56, 189, 248, 0.28);
+      --liter-stroke: #38bdf8;
+      --liter-stroke-w: 0.45;
+      --liter-glow-color: rgba(56, 189, 248, 0.75);
+      --liter-glow-size: 10px;
       --bg-glass: rgba(15, 20, 26, 0.82);
       --arrow-bg: rgba(0, 0, 0, 0.5);
       --arrow-border: rgba(255, 255, 255, 0.75);
@@ -70,14 +78,16 @@
     #mediaWrap { position: relative; flex-shrink: 0; line-height: 0; overflow: hidden; }
     .render-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
     #imgPrev { z-index: 1; opacity: 1; transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease, opacity 0.9s ease; }
+    @keyframes hdPulseDim { 0%, 100% { filter: brightness(0.86); } 50% { filter: brightness(1); } }
+    #mediaWrap.is-loading-hd #imgCurr { animation: hdPulseDim 1.2s ease-in-out infinite; }
     #imgCurr { z-index: 2; opacity: 1; transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s ease; }
     body.is-low-power #imgPrev, body.is-low-power #imgCurr { filter: none !important; }
     #floorSvg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; }
 
-    .floor-poly { fill: transparent; stroke: transparent; stroke-width: 0.25; cursor: pointer; transition: fill 0.18s ease, stroke 0.18s ease; }
-    .floor-poly:hover, .floor-poly.is-active { fill: var(--floor-fill); stroke: var(--floor-stroke); stroke-width: 0.35; }
-    .liter-poly { fill: transparent; stroke: transparent; stroke-width: 0.3; cursor: pointer; transition: fill 0.18s ease, stroke 0.18s ease; }
-    .liter-poly:hover, .liter-poly.is-active { fill: rgba(56, 189, 248, 0.28); stroke: #38bdf8; stroke-width: 0.45; }
+    .floor-poly { fill: var(--floor-fill); stroke: var(--floor-stroke); stroke-width: var(--floor-stroke-w); filter: url(#floorBlurFilter); opacity: 0; cursor: pointer; transition: opacity 0.2s ease; }
+    .floor-poly:hover, .floor-poly.is-active { opacity: 1; }
+    .liter-poly { fill: var(--liter-fill); stroke: var(--liter-stroke); stroke-width: var(--liter-stroke-w); filter: url(#literBlurFilter); opacity: 0; cursor: pointer; transition: opacity 0.2s ease; }
+    .liter-poly:hover, .liter-poly.is-active { opacity: 1; }
 
     /* Верхняя панель кругов и кнопка 3D-тура двора */
     .top-bar { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 6px; background: var(--bg-glass); backdrop-filter: blur(10px); padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); max-width: 94vw; overflow-x: auto; }
@@ -148,9 +158,9 @@
     .wm-soc a:hover { background: var(--accent); transform: scale(1.08); }
     .wm-soc svg { width: 17px; height: 17px; }
 
-    /* Мини-карта Генплана с лучами-радарами */
-    #genplanBox { position: fixed; bottom: 18px; left: 18px; z-index: 30; background: var(--bg-glass); backdrop-filter: blur(10px); border: 1.5px solid var(--gp-border); border-radius: 12px; padding: 7px; width: min(var(--gp-width-desktop), var(--gp-max-w, 90vw)); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
-    #genplanBox.is-collapsed { width: auto !important; padding: 0; }
+    /* Мини-карта Генплана с лучами-радарами (стиль WolfTour) */
+    #genplanBox { position: fixed; bottom: 18px; left: 18px; z-index: 30; background: var(--bg-glass); backdrop-filter: blur(10px); border: 1px solid var(--gp-border); border-radius: 10px; padding: 0; width: min(var(--gp-width-desktop), var(--gp-max-w, 90vw)); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
+    #genplanBox.is-collapsed { width: auto !important; border-radius: 8px; }
     body.is-iframe #genplanBox:not(.is-collapsed), body.pv-iframe #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-iframe), var(--gp-max-w, 90vw)); }
     body.pv-mobile #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-mobile), var(--gp-max-w, 90vw)); }
     body.pv-desktop #genplanBox:not(.is-collapsed) { width: min(var(--gp-width-desktop), var(--gp-max-w, 90vw)); }
@@ -158,12 +168,16 @@
       0%, 100% { transform: translate(-50%, -50%) scale(1); }
       50% { transform: translate(-50%, -50%) scale(1.22); }
     }
-    #genplanToggleBtn { width: 100%; background: transparent; border: none; color: #fff; font-size: var(--gp-title-size-desktop); font-weight: 600; padding: 7px 11px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #genplanToggleBtn { background: transparent; border: none; color: #fff; font-size: var(--gp-title-size-desktop); font-weight: 600; padding: 8px 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+    #genplanBox:not(.is-collapsed) #genplanToggleBtn { display: none !important; }
     body.is-iframe #genplanToggleBtn { font-size: var(--gp-title-size-iframe); }
     body.pv-desktop #genplanToggleBtn { font-size: var(--gp-title-size-desktop) !important; }
     body.pv-mobile #genplanToggleBtn { font-size: var(--gp-title-size-mobile) !important; }
     body.pv-iframe #genplanToggleBtn { font-size: var(--gp-title-size-iframe) !important; }
-    #genplanBody { position: relative; margin-top: 5px; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.12); touch-action: none; cursor: grab; }
+    #gpCloseBtn { position: absolute; top: -10px; right: -10px; width: 24px; height: 24px; border-radius: 50%; background: rgba(15, 20, 26, 0.92); border: 1px solid rgba(255,255,255,0.35); color: #fff; font-size: 16px; line-height: 20px; text-align: center; cursor: pointer; z-index: 35; box-shadow: 0 3px 10px rgba(0,0,0,0.6); transition: 0.15s; }
+    #gpCloseBtn:hover { background: #dc2626; border-color: #dc2626; }
+    #genplanBox.is-collapsed #gpCloseBtn { display: none; }
+    #genplanBody { position: relative; margin: 0; border-radius: 9px; overflow: hidden; background: #000; touch-action: none; cursor: grab; }
     #genplanBody:active { cursor: grabbing; }
     #genplanBox.is-collapsed #genplanBody { display: none; }
     #gpMapInner { position: relative; width: 100%; container-type: inline-size; transform-origin: center center; will-change: transform; }
@@ -190,8 +204,8 @@
     .fm-stage { position: relative; height: 54vh; min-height: 260px; background: #070a0e; overflow: hidden; cursor: grab; touch-action: none; display: flex; align-items: center; justify-content: center; }
     .fm-stage:active { cursor: grabbing; }
     #fmPlanImg { max-width: 94%; max-height: 94%; object-fit: contain; transform-origin: center center; pointer-events: none; }
-    .fm-zoom-bar { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; z-index: 5; }
-    .fm-zoom-btn { width: 34px; height: 34px; border-radius: 8px; background: rgba(15,20,26,0.88); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    #fmTourPreviewOverlay { position: absolute; inset: 0; z-index: 6; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+    #fmTourPreviewImg { max-width: 88%; max-height: 88%; object-fit: contain; border-radius: 10px; box-shadow: 0 14px 36px rgba(0,0,0,0.8); border: 1.5px solid rgba(255,255,255,0.25); background: #0b0d10; }
     .fm-actions { padding: 14px 18px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: #0d1117; }
     .fm-act-btn { padding: 11px 18px; border-radius: 9px; border: none; color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s; }
     .fm-act-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
@@ -252,8 +266,8 @@
   <div id="genplanBox" style="display:none;">
     <button type="button" id="genplanToggleBtn">
       <span id="gpTitleLabel">🗺️ Генплан</span>
-      <span id="gpArrow">▾</span>
     </button>
+    <div id="gpCloseBtn" title="Свернуть генплан">&times;</div>
     <div id="genplanBody">
       <div id="gpMapInner">
         <img id="gpMiniImg" src="" alt="Генплан">
@@ -270,11 +284,7 @@
       </div>
       <div class="fm-stage" id="fmStage">
         <img id="fmPlanImg" src="" alt="Поэтажный план">
-        <div class="fm-zoom-bar">
-          <button type="button" class="fm-zoom-btn" id="fmZoomInBtn" title="Приблизить">+</button>
-          <button type="button" class="fm-zoom-btn" id="fmZoomOutBtn" title="Отдалить">−</button>
-          <button type="button" class="fm-zoom-btn" id="fmZoomResetBtn" title="Сброс">1:1</button>
-        </div>
+        <div id="fmTourPreviewOverlay"><img id="fmTourPreviewImg" src="" alt="Планировка квартиры"></div>
       </div>
       <div class="fm-actions" id="fmActionsBox"></div>
     </div>
@@ -496,9 +506,6 @@
       if (fmScale <= 1) { fmPanX = 0; fmPanY = 0; }
       fmPlanImg.style.transform = 'translate(' + fmPanX + 'px,' + fmPanY + 'px) scale(' + fmScale + ')';
     }
-    document.getElementById('fmZoomInBtn').onclick = () => { fmScale = Math.min(4, fmScale * 1.25); applyFmTransform(); };
-    document.getElementById('fmZoomOutBtn').onclick = () => { fmScale = Math.max(1, fmScale * 0.8); applyFmTransform(); };
-    document.getElementById('fmZoomResetBtn').onclick = () => { fmScale = 1; applyFmTransform(); };
     fmStage.addEventListener('wheel', (e) => {
       e.preventDefault();
       fmScale = Math.max(1, Math.min(4, fmScale * (e.deltaY < 0 ? 1.18 : 0.84)));
@@ -575,18 +582,24 @@
       const actBox = document.getElementById('fmActionsBox');
       actBox.innerHTML = '';
 
+      const tourPvOv = document.getElementById('fmTourPreviewOverlay');
+      const tourPvImg = document.getElementById('fmTourPreviewImg');
+      tourPvOv.style.display = 'none';
+
       const validTours = (matched && Array.isArray(matched.tours)) ? matched.tours.filter(t => t && t.url) : [];
       if (validTours.length) {
         const tBtn = document.createElement('button');
         tBtn.type = 'button'; tBtn.className = 'fm-act-btn';
-        tBtn.style.background = '#16a34a';
+        tBtn.style.background = (matched && matched.tourBtnColor) || '#16a34a';
         tBtn.textContent = (matched.tourBtnText || '🥽 Смотреть 3D-тур квартиры');
         tBtn.onclick = () => {
           if (validTours.length === 1) {
             openTourOverlay(validTours[0].url, '← Назад к планировке');
           } else {
             const picker = document.getElementById('tourPickerBar');
-            picker.style.display = picker.style.display === 'flex' ? 'none' : 'flex';
+            const opening = picker.style.display !== 'flex';
+            picker.style.display = opening ? 'flex' : 'none';
+            if (!opening) tourPvOv.style.display = 'none';
           }
         };
         actBox.appendChild(tBtn);
@@ -610,7 +623,17 @@
           const tb = document.createElement('button');
           tb.type = 'button'; tb.className = 'tour-pick-btn';
           tb.textContent = t.name || '3D-тур';
-          tb.onclick = () => openTourOverlay(t.url, '← Назад к планировке');
+          if (t.planImg) {
+            tb.onmouseenter = () => {
+              tourPvImg.src = 'img/' + encodeURIComponent(t.planImg);
+              tourPvOv.style.display = 'flex';
+            };
+            tb.onmouseleave = () => { tourPvOv.style.display = 'none'; };
+          }
+          tb.onclick = () => {
+            tourPvOv.style.display = 'none';
+            openTourOverlay(t.url, '← Назад к планировке');
+          };
           picker.appendChild(tb);
         });
         actBox.appendChild(picker);
@@ -748,9 +771,11 @@
     window.addEventListener('pointerup', () => { gpDrag = false; });
 
     document.getElementById('genplanToggleBtn').onclick = () => {
-      const box = document.getElementById('genplanBox');
-      box.classList.toggle('is-collapsed');
-      document.getElementById('gpArrow').textContent = box.classList.contains('is-collapsed') ? '▴' : '▾';
+      document.getElementById('genplanBox').classList.remove('is-collapsed');
+    };
+    document.getElementById('gpCloseBtn').onclick = (e) => {
+      e.stopPropagation();
+      document.getElementById('genplanBox').classList.add('is-collapsed');
     };
 
     function renderScene(transitionMode) {
@@ -810,35 +835,60 @@
       const loaderBadge = document.getElementById('hdLoaderBadge');
       clearTimeout(window._loaderShowTid);
       loaderBadge.style.display = 'none';
+      mediaWrap.classList.remove('is-loading-hd');
 
       const renderToken = (window._renderToken = (window._renderToken || 0) + 1);
-      const mainUrl = 'img/' + encodeURIComponent(view.image);
-      let loaded = false;
+      const enc = encodeURIComponent(view.image);
+      const mainUrl = 'img/' + enc;
+      const lqUrl = 'img/lq/' + enc;
+      let hdLoaded = false, lqShown = false;
 
-      if (data.settings && data.settings.showLoaderText) {
-        window._loaderShowTid = setTimeout(() => {
-          if (!loaded && renderToken === window._renderToken) loaderBadge.style.display = 'flex';
-        }, 220);
-      }
-
-      imgCurr.onload = () => {
+      const finishHd = () => {
         if (renderToken !== window._renderToken) return;
-        loaded = true;
+        hdLoaded = true;
         clearTimeout(window._loaderShowTid);
         loaderBadge.style.display = 'none';
-        startTransition();
+        mediaWrap.classList.remove('is-loading-hd');
+        imgCurr.src = mainUrl;
+        if (!lqShown) {
+          startTransition();
+        } else if (imgCurr.naturalWidth && imgCurr.naturalHeight) {
+          imgAspect = imgCurr.naturalWidth / imgCurr.naturalHeight;
+          fitMediaWrap();
+        }
       };
-      imgCurr.onerror = () => { loaded = true; loaderBadge.style.display = 'none'; };
-      imgCurr.src = mainUrl;
-      if (imgCurr.complete && imgCurr.naturalWidth > 0) {
-        loaded = true;
-        clearTimeout(window._loaderShowTid);
-        loaderBadge.style.display = 'none';
-        imgCurr.onload = null;
-        startTransition();
+
+      const hdProbe = new Image();
+      hdProbe.onload = () => {
+        if (renderToken !== window._renderToken) return;
+        if (typeof hdProbe.decode === 'function') hdProbe.decode().then(finishHd).catch(finishHd);
+        else finishHd();
+      };
+      hdProbe.onerror = () => { hdLoaded = true; loaderBadge.style.display = 'none'; mediaWrap.classList.remove('is-loading-hd'); };
+      hdProbe.src = mainUrl;
+
+      if (hdProbe.complete && hdProbe.naturalWidth > 0) {
+        finishHd();
+      } else {
+        const lqProbe = new Image();
+        lqProbe.onload = () => {
+          if (renderToken !== window._renderToken || hdLoaded) return;
+          lqShown = true;
+          imgCurr.src = lqUrl;
+          mediaWrap.classList.add('is-loading-hd');
+          if (!data.settings || data.settings.showLoaderText !== false) loaderBadge.style.display = 'flex';
+          startTransition();
+        };
+        lqProbe.src = lqUrl;
       }
 
-      floorSvg.innerHTML = '';
+      const fBlurVal = ((data.settings && data.settings.floorGlowSize != null) ? data.settings.floorGlowSize : 8) * 0.14;
+      const lBlurVal = ((data.settings && data.settings.literGlowSize != null) ? data.settings.literGlowSize : 10) * 0.14;
+      floorSvg.innerHTML =
+        '<defs>' +
+          '<filter id="floorBlurFilter" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur id="floorBlurNode" in="SourceGraphic" stdDeviation="' + fBlurVal.toFixed(2) + '"/></filter>' +
+          '<filter id="literBlurFilter" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur id="literBlurNode" in="SourceGraphic" stdDeviation="' + lBlurVal.toFixed(2) + '"/></filter>' +
+        '</defs>';
       tooltip.style.display = 'none';
       const zones = (data.views && data.views[view.image]) || [];
       zones.forEach(z => {
@@ -907,6 +957,22 @@
       if (s.accentColor) r.setProperty('--accent', s.accentColor);
       if (s.floorFill) r.setProperty('--floor-fill', s.floorFill);
       if (s.floorStroke) r.setProperty('--floor-stroke', s.floorStroke);
+      if (s.floorStrokeW != null) r.setProperty('--floor-stroke-w', s.floorStrokeW);
+      if (s.floorGlowColor) r.setProperty('--floor-glow-color', s.floorGlowColor);
+      if (s.floorGlowSize != null) {
+        r.setProperty('--floor-glow-size', s.floorGlowSize + 'px');
+        const fb = document.getElementById('floorBlurNode');
+        if (fb) fb.setAttribute('stdDeviation', (parseFloat(s.floorGlowSize) * 0.14).toFixed(2));
+      }
+      if (s.literFill) r.setProperty('--liter-fill', s.literFill);
+      if (s.literStroke) r.setProperty('--liter-stroke', s.literStroke);
+      if (s.literStrokeW != null) r.setProperty('--liter-stroke-w', s.literStrokeW);
+      if (s.literGlowColor) r.setProperty('--liter-glow-color', s.literGlowColor);
+      if (s.literGlowSize != null) {
+        r.setProperty('--liter-glow-size', s.literGlowSize + 'px');
+        const lb = document.getElementById('literBlurNode');
+        if (lb) lb.setAttribute('stdDeviation', (parseFloat(s.literGlowSize) * 0.14).toFixed(2));
+      }
       if (s.arrowBg) r.setProperty('--arrow-bg', s.arrowBg);
       if (s.arrowBorder) r.setProperty('--arrow-border', s.arrowBorder);
       if (s.arrowColor) r.setProperty('--arrow-color', s.arrowColor);
@@ -966,13 +1032,8 @@
       renderWatermark(s);
       const gpBox = document.getElementById('genplanBox');
       if (!s._isLivePreview) {
-        if (s.gpOpenOnStart === false) {
-          gpBox.classList.add('is-collapsed');
-          document.getElementById('gpArrow').textContent = '▴';
-        } else {
-          gpBox.classList.remove('is-collapsed');
-          document.getElementById('gpArrow').textContent = '▾';
-        }
+        if (s.gpOpenOnStart === false) gpBox.classList.add('is-collapsed');
+        else gpBox.classList.remove('is-collapsed');
       }
       if (s._previewMode) {
         document.body.classList.remove('pv-desktop', 'pv-mobile', 'pv-iframe');

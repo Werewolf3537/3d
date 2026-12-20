@@ -8,8 +8,8 @@
     "cursorSpeed": 0.02,
     "transitionSpeed": 1.5,
     "accentColor": "#668a87",
-    "floorStroke": "#38edf0",
-    "floorFill": "rgba(56,237,240,0.34)",
+    "floorStroke": "#ffffff",
+    "floorFill": "rgba(69,186,178,0.52)",
     "arrowBgHex": "#000000",
     "arrowBgAlpha": 0.45,
     "arrowBg": "rgba(0,0,0,0.45)",
@@ -57,12 +57,49 @@
     "gpDotSizeMobile": 5,
     "gpDotSizeIframe": 3.5,
     "gpActiveSizeMobile": 6,
-    "gpActiveSizeIframe": 4.5
+    "gpActiveSizeIframe": 4.5,
+    "ttSizeDesktop": 16,
+    "ttSizeMobile": 15,
+    "ttSizeIframe": 14,
+    "showLoaderText": true,
+    "floorFillHex": "#45bab2",
+    "floorFillAlpha": 0.52,
+    "floorStrokeW": 0.35,
+    "floorGlowSize": 4,
+    "literFillHex": "#45bab2",
+    "literFillAlpha": 0.54,
+    "literFill": "rgba(69,186,178,0.54)",
+    "literStroke": "#ffffff",
+    "literStrokeW": 0.6,
+    "literGlowSize": 7,
+    "gpYardTitle": "🌳 3D-тур двора",
+    "ttBgHex": "#0f141a",
+    "ttBgAlpha": 0.9,
+    "ttBg": "rgba(15,20,26,0.9)",
+    "ttBorder": "#ff8562",
+    "ttColor": "#ffffff",
+    "ttGlowColor": "#ff8562",
+    "ttGlowSize": 14,
+    "wmEnabled": true,
+    "wmCircleImg": "circle.png",
+    "wmLogoImg": "site.png",
+    "wmCard": {
+      "title": "Заказать 3D-тур Wolf Studio",
+      "subtitle": "Кирилл Бахарев",
+      "site": "https://wolf-studio.ru",
+      "phone": "+79059060419",
+      "email": "wolf-studio@bk.ru",
+      "tg": "https://t.me",
+      "wa": "https://wa.me",
+      "max": "https://max.ru",
+      "custom": []
+    }
   },
   "genplan": {
     "image": "top_plan.webp",
     "points": [],
-    "yardTourUrl": "https://3d.wolf-studio.ru/quest/?ng"
+    "yardTourUrl": "https://3d.wolf-studio.ru/quest/?ng",
+    "yardTourTitle": "🌳 3D-тур двора"
   },
   "orbits": [
     {
@@ -4296,47 +4333,126 @@
     "plans": [
       {
         "id": "plan_1797764186284",
-        "title": "Типовой этаж ",
-        "image": "plan.webp",
+        "title": "Планировка этажа Литер 1",
+        "image": "plan_liter_1.webp",
         "orbitIds": [
           "orbit_1797682428331"
         ],
-        "floors": "2-9",
-        "tourBtnText": "🥽 Смотреть 3D-тур квартиры",
-        "tours": [],
+        "floors": "",
+        "tourBtnText": "🥽 Смотреть 3D-тур по планировкам",
+        "tours": [
+          {
+            "name": "Студия 30м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/",
+            "planImg": "plan_s30.webp"
+          },
+          {
+            "name": "1-комнатная 39м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/",
+            "planImg": "plan_1k39.webp"
+          },
+          {
+            "name": "2-комнатная 70м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/",
+            "planImg": "plan_2k70.webp"
+          },
+          {
+            "name": "3-комнатная 80м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/",
+            "planImg": "plan_3k80.webp"
+          }
+        ],
         "buttons": [
           {
             "text": "Узнать свободные планировки",
-            "url": "https://echo-dev.ru",
+            "url": "https://echo-dev.ru/catalog/product/temp/",
             "mode": "auto",
-            "color": "#ff8562"
-          },
-          {
-            "text": "Забронировать квартиру",
-            "url": "https://echo-dev.ru",
-            "mode": "auto",
-            "color": "#0284c7"
+            "color": "#63928f"
           }
-        ]
+        ],
+        "tourBtnColor": "#72a6a7"
       },
       {
         "id": "plan_1797764425116",
-        "title": "Планировка #2",
-        "image": "top_plan.webp",
+        "title": "Планировка этажа Литер 2",
+        "image": "plan_liter_2.webp",
         "orbitIds": [
           "orbit_1797763716683"
         ],
         "floors": "",
-        "tourBtnText": "🥽 Смотреть 3D-тур квартиры",
-        "tours": [],
+        "tourBtnText": "🥽 Смотреть 3D-тур по планировкам",
+        "tours": [
+          {
+            "name": "Студия 30м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/",
+            "planImg": "plan_s30.webp"
+          },
+          {
+            "name": "1-комнатная 39м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/",
+            "planImg": "plan_1k39.webp"
+          },
+          {
+            "name": "2-комнатная 70м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/",
+            "planImg": "plan_2k70.webp"
+          },
+          {
+            "name": "3-комнатная 80м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/",
+            "planImg": "plan_3k80.webp"
+          }
+        ],
         "buttons": [
           {
             "text": "Узнать свободные планировки",
-            "url": "",
+            "url": "https://echo-dev.ru/catalog/product/temp/",
             "mode": "auto",
-            "color": "#ff8562"
+            "color": "#63928f"
           }
-        ]
+        ],
+        "tourBtnColor": "#72a6a7"
+      },
+      {
+        "id": "plan_1797785124904",
+        "title": "Планировка этажа Литер 3",
+        "image": "plan_liter_3.webp",
+        "orbitIds": [
+          "orbit_1797763786386"
+        ],
+        "floors": "",
+        "tourBtnText": "🥽 Смотреть 3D-тур по планировкам",
+        "tours": [
+          {
+            "name": "Студия 30м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-s30/",
+            "planImg": "plan_s30.webp"
+          },
+          {
+            "name": "1-комнатная 39м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-1k39/",
+            "planImg": "plan_1k39.webp"
+          },
+          {
+            "name": "2-комнатная 70м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-2k70/",
+            "planImg": "plan_2k70.webp"
+          },
+          {
+            "name": "3-комнатная 80м2",
+            "url": "https://3d.wolf-studio.ru/zhk-mayakovsky/tip1-3k80/",
+            "planImg": "plan_3k80.webp"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Узнать свободные планировки",
+            "url": "https://echo-dev.ru/catalog/product/temp/",
+            "mode": "auto",
+            "color": "#63928f"
+          }
+        ],
+        "tourBtnColor": "#72a6a7"
       }
     ]
   }
