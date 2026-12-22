@@ -203,7 +203,7 @@
   }, { passive: true, capture: true });
 
   window.addEventListener('touchmove', function(e) {
-    if (e.target && e.target.closest('#sceneList')) {
+    if (e.target && (e.target.closest('#sceneList') || e.target.closest('.wl-chat-msgs') || e.target.closest('.wl-proj-list'))) {
       return;
     }
     if (e.cancelable) e.preventDefault();

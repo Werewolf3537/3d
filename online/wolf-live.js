@@ -39,12 +39,15 @@
     '.wl-proj-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1a2026;border:1px solid #2c353f;padding:10px 12px;border-radius:8px;font-size:13px;}',
     '.wl-proj-btn{padding:6px 11px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}',
     '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.55);font-family:system-ui,sans-serif;}',
+    '.mobile .wl-bar{top:62px;left:68px;transform:none;padding:4px 10px;font-size:11.5px;gap:6px;max-width:calc(100vw - 125px);}',
     '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;}',
+    '.mobile .wl-bar button{padding:3px 8px;font-size:11px;}',
     '.wl-badge{position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;border-radius:999px;text-align:center;padding:0 4px;display:none;}',
     '.wl-chat-box{position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:99985;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
+    '.mobile .wl-chat-box{top:102px;}',
     '.wl-chat-box.is-open{display:flex;}',
     '.wl-chat-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e293b;border-bottom:1px solid #334155;font-size:12.5px;font-weight:600;}',
-    '.wl-chat-msgs{max-height:220px;min-height:110px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}',
+    '.wl-chat-msgs{max-height:220px;min-height:110px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}',
     '.wl-msg{max-width:82%;padding:7px 10px;border-radius:10px;line-height:1.35;word-break:break-word;}',
     '.wl-msg.mine{align-self:flex-end;background:#0284c7;color:#fff;border-bottom-right-radius:3px;}',
     '.wl-msg.theirs{align-self:flex-start;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-bottom-left-radius:3px;}',
@@ -241,9 +244,13 @@
     return null;
   }
 
+  var isFollowingRemote = false;
+
   function startSmoothCameraLoop() {
     function step() {
       if (!localUserInteracting && targetCam && window.viewer) {
+        window.viewer._velYaw = 0;
+        window.viewer._velPitch = 0;
         var v = getActiveView();
         if (v) {
           if (!curSmoothCam) {
@@ -255,19 +262,19 @@
           var dPitch = targetCam.pitch - curSmoothCam.pitch;
           var dFov = targetCam.fov - curSmoothCam.fov;
 
-          if (Math.abs(dYaw) > 0.0002 || Math.abs(dPitch) > 0.0002 || Math.abs(dFov) > 0.0002) {
-            curSmoothCam.yaw += dYaw * 0.25;
-            curSmoothCam.pitch += dPitch * 0.25;
-            curSmoothCam.fov += dFov * 0.25;
-            if (typeof v.setYaw === 'function') {
-              v.setYaw(curSmoothCam.yaw);
-              v.setPitch(curSmoothCam.pitch);
-              v.setFov(curSmoothCam.fov);
-            } else if (typeof v.setParameters === 'function') {
-              v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
-            }
+          if (Math.abs(dYaw) > 0.0003 || Math.abs(dPitch) > 0.0003 || Math.abs(dFov) > 0.0003) {
+            isFollowingRemote = true;
+            curSmoothCam.yaw += dYaw * 0.28;
+            curSmoothCam.pitch += dPitch * 0.28;
+            curSmoothCam.fov += dFov * 0.28;
+            v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
             window.viewer._dirty = true;
             if (typeof window.viewer.emit === 'function') window.viewer.emit('viewChange');
+          } else {
+            isFollowingRemote = false;
+            targetCam = null;
+            curSmoothCam = null;
+            lastLocalSig = makeSignature(capturePlayerState());
           }
         }
       } else {
@@ -326,26 +333,37 @@
 
     if (targetViewObj && !localUserInteracting) {
       targetCam = targetViewObj;
+      isFollowingRemote = true;
     }
 
     if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
       onChatUpdateFn(st.chat);
     }
 
-    lastLocalSig = makeSignature(capturePlayerState());
+    if (!isFollowingRemote) {
+      lastLocalSig = makeSignature(capturePlayerState());
+    }
   }
 
   function bindBidirectionalControls() {
     var panoEl = document.getElementById('pano');
     if (panoEl) {
-      panoEl.addEventListener('pointerdown', function () {
+      var markUserActive = function () {
         localUserInteracting = true;
+        isFollowingRemote = false;
         targetCam = null;
+        curSmoothCam = null;
+      };
+      panoEl.addEventListener('pointerdown', markUserActive, { passive: true });
+      panoEl.addEventListener('wheel', function () {
+        markUserActive();
+        clearTimeout(panoEl._wheelTimer);
+        panoEl._wheelTimer = setTimeout(function () { localUserInteracting = false; }, 220);
       }, { passive: true });
 
       window.addEventListener('pointerup', function () {
         if (localUserInteracting) {
-          setTimeout(function () { localUserInteracting = false; }, 120);
+          setTimeout(function () { localUserInteracting = false; }, 160);
         }
       }, { passive: true });
     }
@@ -383,7 +401,7 @@
       '<form class="wl-chat-form" id="wlChatForm"><input type="text" id="wlChatInp" class="wl-chat-inp" placeholder="Написать сообщение..." autocomplete="off"><button type="submit" class="wl-chat-send">➤</button></form>';
     document.body.appendChild(chatBox);
 
-    ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) {
+    ['pointerdown', 'touchstart', 'touchmove', 'wheel'].forEach(function (ev) {
       chatBox.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
     });
 
@@ -500,7 +518,7 @@
       var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
 
-      if (sig !== lastLocalSig || hasChat) {
+      if ((!isFollowingRemote && sig !== lastLocalSig) || hasChat) {
         lastLocalSig = sig;
         curSt.stateTs = Date.now();
         if (curSt.sceneId && curSt.sceneId !== prevSc) {
