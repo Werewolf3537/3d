@@ -1,0 +1,341 @@
+/*!
+ * WolfLive Co-Browsing Module v1.0 (WolfTour & WolfEstate)
+ * © 2026 Wolf Studio | Кирилл Бахарев
+ */
+'use strict';
+
+(function () {
+  var cfg = window.WOLF_ONLINE_CFG || {};
+  var ZHK_ID = String(cfg.zhkId || '').trim();
+  var API_URL = String(cfg.apiUrl || '').trim();
+  if (!ZHK_ID || !API_URL) return;
+
+  var params = new URLSearchParams(window.location.search);
+  var joinCode = String(params.get('online') || '').trim();
+  var isHostAuto = params.get('host') === '1';
+
+  var SESSION_KEY = 'wolflive_auth_' + ZHK_ID;
+  var HOST_ROOM_KEY = 'wolflive_host_room';
+  var hostRoom = null;
+  var pushTimer = null;
+  var pollTimer = null;
+  var lastStateJson = '';
+  var clientDetached = false;
+  var lastAppliedTs = 0;
+
+  var style = document.createElement('style');
+  style.textContent = [
+    '.wl-backdrop{position:fixed;inset:0;z-index:99990;background:rgba(10,14,22,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;}',
+    '.wl-backdrop.is-hidden{display:none!important;}',
+    '.wl-modal{position:relative;width:100%;max-width:420px;background:#14181d;border:1px solid #2c353f;border-radius:14px;padding:20px;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.65);}',
+    '.wl-close{position:absolute;top:10px;right:12px;background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;}',
+    '.wl-title{font-size:17px;font-weight:700;margin-bottom:6px;color:#fff;}',
+    '.wl-sub{font-size:12.5px;color:#94a3b8;margin-bottom:14px;}',
+    '.wl-inp{width:100%;padding:10px 12px;background:#0b0d10;border:1px solid #334155;border-radius:8px;color:#fff;font-size:14px;margin-bottom:10px;box-sizing:border-box;user-select:text!important;}',
+    '.wl-btn{width:100%;padding:10px 14px;border:none;border-radius:8px;background:#007bff;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;}',
+    '.wl-btn:hover{background:#0062cc;}',
+    '.wl-err{color:#f87171;font-size:13px;font-weight:600;margin-bottom:10px;display:none;}',
+    '.wl-proj-list{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px;}',
+    '.wl-proj-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1a2026;border:1px solid #2c353f;padding:10px 12px;border-radius:8px;font-size:13px;}',
+    '.wl-proj-btn{padding:6px 11px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}',
+    '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.55);font-family:system-ui,sans-serif;}',
+    '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;}',
+    '.wl-laser{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 16px #ef4444;pointer-events:none;z-index:99970;transition:opacity .25s;}'
+  ].join('\n');
+  document.head.appendChild(style);
+
+  function mountWatermarkButton() {
+    var wmCard = document.getElementById('wolf-watermark-card');
+    if (!wmCard || document.getElementById('wl-open-cabinet-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'wl-open-cabinet-btn';
+    btn.className = 'wm-tutorial-btn';
+    btn.style.marginTop = '6px';
+    btn.style.background = 'rgba(22, 163, 74, 0.88)';
+    btn.innerHTML = '<span>🔐 Личный кабинет менеджера</span>';
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      wmCard.classList.add('is-hidden');
+      openCabinetModal();
+    });
+    wmCard.appendChild(btn);
+  }
+
+  var backdrop = document.createElement('div');
+  backdrop.className = 'wl-backdrop is-hidden';
+  backdrop.innerHTML =
+    '<div class="wl-modal">' +
+      '<button type="button" class="wl-close" id="wlCloseModal">&times;</button>' +
+      '<div id="wlAuthView">' +
+        '<div class="wl-title">Личный кабинет менеджера</div>' +
+        '<div class="wl-sub">Введите персональный код доступа для запуска онлайн-показа</div>' +
+        '<input type="text" id="wlPassInp" class="wl-inp" placeholder="Введите код доступа" autocomplete="off">' +
+        '<div id="wlErrBox" class="wl-err">Не верный код</div>' +
+        '<button type="button" id="wlLoginBtn" class="wl-btn">Войти</button>' +
+      '</div>' +
+      '<div id="wlCabinetView" style="display:none;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;padding-right:22px;">' +
+          '<div class="wl-title" id="wlCabTitle">Проекты ЖК</div>' +
+          '<button type="button" id="wlLogoutBtn" style="background:none;border:none;color:#f87171;font-size:12px;cursor:pointer;">Выйти</button>' +
+        '</div>' +
+        '<div class="wl-sub">Выберите объект для демонстрации клиенту:</div>' +
+        '<div class="wl-proj-list" id="wlProjList"></div>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(backdrop);
+
+  ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) {
+    backdrop.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+  });
+
+  document.getElementById('wlCloseModal').onclick = function () { backdrop.classList.add('is-hidden'); };
+  document.getElementById('wlLogoutBtn').onclick = function () {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    document.getElementById('wlCabinetView').style.display = 'none';
+    document.getElementById('wlAuthView').style.display = 'block';
+    document.getElementById('wlPassInp').value = '';
+  };
+
+  async function apiCall(payload) {
+    try {
+      var r = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      return await r.json();
+    } catch (e) {
+      console.error('WolfLive API error:', e);
+      return { ok: false, error: 'Ошибка сети' };
+    }
+  }
+  function renderProjects(authData) {
+    document.getElementById('wlAuthView').style.display = 'none';
+    document.getElementById('wlCabinetView').style.display = 'block';
+    document.getElementById('wlCabTitle').textContent = authData.title || 'Онлайн-показ';
+    var listEl = document.getElementById('wlProjList');
+    listEl.innerHTML = '';
+
+    var items = [];
+    if (authData.role === 'admin' && authData.zhkList) {
+      Object.keys(authData.zhkList).forEach(function (zk) {
+        var zObj = authData.zhkList[zk];
+        (zObj.projects || []).forEach(function (p) {
+          items.push({ zhkTitle: zObj.title || zk, title: p.title, url: p.url });
+        });
+      });
+    } else {
+      (authData.projects || []).forEach(function (p) {
+        items.push({ zhkTitle: '', title: p.title, url: p.url });
+      });
+    }
+
+    items.forEach(function (it) {
+      var row = document.createElement('div');
+      row.className = 'wl-proj-item';
+      var label = it.zhkTitle ? ('<span style="color:#38bdf8;font-size:11px;display:block;">' + it.zhkTitle + '</span>' + it.title) : it.title;
+      row.innerHTML = '<div>' + label + '</div><button type="button" class="wl-proj-btn">▶ Запустить</button>';
+      row.querySelector('button').onclick = function () {
+        backdrop.classList.add('is-hidden');
+        var cleanCur = (window.location.origin + window.location.pathname).replace(/\/+$/, '');
+        var cleanTarget = String(it.url || '').split('?')[0].replace(/\/+$/, '');
+        if (cleanTarget && cleanTarget !== cleanCur) {
+          window.location.href = it.url + (it.url.indexOf('?') === -1 ? '?' : '&') + 'host=1';
+        } else {
+          startHostBroadcast();
+        }
+      };
+      listEl.appendChild(row);
+    });
+  }
+
+  function openCabinetModal() {
+    backdrop.classList.remove('is-hidden');
+    document.getElementById('wlErrBox').style.display = 'none';
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) {}
+    if (saved && saved.ok) renderProjects(saved);
+  }
+
+  document.getElementById('wlLoginBtn').onclick = async function () {
+    var pass = document.getElementById('wlPassInp').value.trim();
+    var errBox = document.getElementById('wlErrBox');
+    errBox.style.display = 'none';
+    var res = await apiCall({ action: 'auth', zhkId: ZHK_ID, password: pass });
+    if (res && res.ok) {
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(res)); } catch (e) {}
+      renderProjects(res);
+    } else {
+      errBox.style.display = 'block';
+    }
+  };
+
+  function capturePlayerState(laserCoords) {
+    var st = { ts: Date.now() };
+    if (window.viewer && typeof window.viewer.view === 'function') {
+      var v = window.viewer.view();
+      if (v) {
+        st.yaw = Number(v.yaw().toFixed(4));
+        st.pitch = Number(v.pitch().toFixed(4));
+        st.fov = Number(v.fov().toFixed(4));
+      }
+      if (window.currentActiveSceneId) st.sceneId = window.currentActiveSceneId;
+      var sw = document.getElementById('finish-variant-toggle-btn');
+      if (sw) st.repair = Boolean(sw.checked);
+    }
+    if (laserCoords) st.laser = laserCoords;
+    return st;
+  }
+
+  function applyPlayerState(st) {
+    if (!st) return;
+    if (st.sceneId && window.currentActiveSceneId && st.sceneId !== window.currentActiveSceneId && typeof window.editorSwitchToScene === 'function') {
+      window.editorSwitchToScene(st.sceneId);
+    }
+    var sw = document.getElementById('finish-variant-toggle-btn');
+    if (sw && typeof st.repair === 'boolean' && Boolean(sw.checked) !== st.repair) {
+      sw.checked = st.repair;
+      sw.dispatchEvent(new Event('change'));
+    }
+    if (!clientDetached && window.viewer && typeof window.viewer.view === 'function' && typeof st.yaw === 'number') {
+      var v = window.viewer.view();
+      if (v) {
+        v.setParameters({ yaw: st.yaw, pitch: st.pitch, fov: st.fov || v.fov() });
+        window.viewer._dirty = true;
+      }
+    }
+    if (st.laser && st.laser.id !== lastAppliedTs && window.viewer && typeof window.viewer.view === 'function') {
+      lastAppliedTs = st.laser.id;
+      var scr = window.viewer.view().coordinatesToScreen({ yaw: st.laser.yaw, pitch: st.laser.pitch });
+      if (scr && scr.x != null) showLaserDot(scr.x, scr.y);
+    }
+  }
+
+  var laserEl = document.createElement('div');
+  laserEl.className = 'wl-laser';
+  laserEl.style.opacity = '0';
+  document.body.appendChild(laserEl);
+  var laserHideTimer = null;
+
+  function showLaserDot(x, y) {
+    laserEl.style.left = x + 'px';
+    laserEl.style.top = y + 'px';
+    laserEl.style.opacity = '1';
+    clearTimeout(laserHideTimer);
+    laserHideTimer = setTimeout(function () { laserEl.style.opacity = '0'; }, 1600);
+  }
+
+  async function startHostBroadcast(existingCode) {
+    if (hostRoom) return;
+    var code = existingCode;
+    if (!code) {
+      var res = await apiCall({ action: 'start', zhkId: ZHK_ID, projectId: window.location.pathname, state: capturePlayerState() });
+      if (!res || !res.ok) return;
+      code = res.code;
+    }
+    hostRoom = code;
+    try { sessionStorage.setItem(HOST_ROOM_KEY, code); } catch (e) {}
+
+    var shareUrl = window.location.origin + window.location.pathname + '?online=' + code;
+    var bar = document.createElement('div');
+    bar.className = 'wl-bar';
+    bar.innerHTML =
+      '<span>🟢 Онлайн-показ · Код: <b>' + code + '</b></span>' +
+      '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Скопировать ссылку клиенту</button>' +
+      '<button type="button" id="wlStopHostBtn" style="background:#dc2626;color:#fff;">Завершить</button>';
+    document.body.appendChild(bar);
+
+    document.getElementById('wlCopyLinkBtn').onclick = function () {
+      var b = this;
+      if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function () {});
+      b.textContent = '✓ Ссылка скопирована';
+      setTimeout(function () { b.textContent = '📋 Скопировать ссылку клиенту'; }, 1600);
+    };
+
+    document.getElementById('wlStopHostBtn').onclick = async function () {
+      clearInterval(pushTimer);
+      try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
+      await apiCall({ action: 'stop', code: hostRoom });
+      bar.remove();
+      hostRoom = null;
+    };
+
+    var pendingLaser = null;
+    var panoEl = document.getElementById('pano');
+    if (panoEl) {
+      panoEl.addEventListener('dblclick', function () {
+        if (!hostRoom || !window.viewer || !window.viewer.view()) return;
+        var v = window.viewer.view();
+        pendingLaser = { id: Date.now(), yaw: v.yaw(), pitch: v.pitch() };
+        showLaserDot(window.innerWidth / 2, window.innerHeight / 2);
+      });
+    }
+
+    pushTimer = setInterval(function () {
+      if (!hostRoom) return;
+      var st = capturePlayerState(pendingLaser);
+      pendingLaser = null;
+      var serialized = JSON.stringify({ y: st.yaw, p: st.pitch, f: st.fov, s: st.sceneId, r: st.repair, l: st.laser });
+      if (serialized === lastStateJson) return;
+      lastStateJson = serialized;
+      apiCall({ action: 'push', code: hostRoom, state: st });
+    }, 320);
+  }
+
+  async function startViewerMode(code) {
+    var first = await apiCall({ action: 'poll', code: code });
+    if (!first || !first.active) {
+      params.delete('online');
+      var clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+      try { window.history.replaceState({}, '', clean); } catch (e) {}
+      return;
+    }
+
+    var startHint = document.getElementById('start-controls-hint');
+    if (startHint) startHint.classList.remove('is-visible');
+
+    var bar = document.createElement('div');
+    bar.className = 'wl-bar';
+    bar.innerHTML =
+      '<span>🟢 Прямой эфир с менеджером</span>' +
+      '<button type="button" id="wlToggleFollowBtn" style="background:#334155;color:#fff;">Осмотреться самому</button>';
+    document.body.appendChild(bar);
+
+    var followBtn = document.getElementById('wlToggleFollowBtn');
+    followBtn.onclick = function () {
+      clientDetached = !clientDetached;
+      followBtn.textContent = clientDetached ? 'Вернуться к менеджеру' : 'Осмотреться самому';
+      followBtn.style.background = clientDetached ? '#007bff' : '#334155';
+    };
+
+    applyPlayerState(first.state);
+    pollTimer = setInterval(async function () {
+      var res = await apiCall({ action: 'poll', code: code });
+      if (!res || !res.active) {
+        clearInterval(pollTimer);
+        bar.remove();
+        return;
+      }
+      applyPlayerState(res.state);
+    }, 350);
+  }
+
+  function init() {
+    mountWatermarkButton();
+    var savedHostRoom = null;
+    try { savedHostRoom = sessionStorage.getItem(HOST_ROOM_KEY); } catch (e) {}
+
+    if (joinCode) {
+      startViewerMode(joinCode);
+    } else if (isHostAuto || savedHostRoom) {
+      if (isHostAuto) {
+        params.delete('host');
+        try { window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '')); } catch (e) {}
+      }
+      startHostBroadcast(savedHostRoom || null);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
