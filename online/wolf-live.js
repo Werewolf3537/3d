@@ -41,7 +41,6 @@
     '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.55);font-family:system-ui,sans-serif;}',
     '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;}',
     '.wl-badge{position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;border-radius:999px;text-align:center;padding:0 4px;display:none;}',
-    '.wl-laser{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 16px #ef4444;pointer-events:none;z-index:99970;transition:opacity .25s;}',
     '.wl-chat-box{position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:99985;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
     '.wl-chat-box.is-open{display:flex;}',
     '.wl-chat-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e293b;border-bottom:1px solid #334155;font-size:12.5px;font-weight:600;}',
@@ -223,39 +222,6 @@
     sw.dispatchEvent(new Event('change'));
   }
 
-  function startSmoothCameraLoop() {
-    function step() {
-      if (window.viewer && typeof window.viewer.stopMovement === 'function') {
-        try { window.viewer.stopMovement(); } catch (e) {}
-      }
-      if (!localUserInteracting && targetCam && window.viewer) {
-        var v = getActiveView();
-        if (v) {
-          if (!curSmoothCam) {
-            curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
-          }
-          var dYaw = targetCam.yaw - curSmoothCam.yaw;
-          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          var dPitch = targetCam.pitch - curSmoothCam.pitch;
-          var dFov = targetCam.fov - curSmoothCam.fov;
-
-          if (Math.abs(dYaw) > 0.0002 || Math.abs(dPitch) > 0.0002 || Math.abs(dFov) > 0.0002) {
-            curSmoothCam.yaw += dYaw * 0.25;
-            curSmoothCam.pitch += dPitch * 0.25;
-            curSmoothCam.fov += dFov * 0.25;
-            v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
-            window.viewer._dirty = true;
-          }
-        }
-      } else {
-        curSmoothCam = null;
-      }
-      requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-
   var chatMessages = new Array();
   var pendingChatCount = 0;
   var chatOpen = false;
@@ -275,37 +241,44 @@
     return null;
   }
 
-  function screenToYawPitch(clientX, clientY) {
-    var v = getActiveView();
-    if (!v) return null;
-    if (typeof v.screenToCoordinates === 'function') return v.screenToCoordinates({ x: clientX, y: clientY });
-    var panoEl = document.getElementById('pano') || document.body;
-    var rect = panoEl.getBoundingClientRect();
-    var nx = ((clientX - rect.left) / rect.width - 0.5) * 2;
-    var ny = ((clientY - rect.top) / rect.height - 0.5) * 2;
-    var fov = v.fov();
-    var hfov = 2 * Math.atan(Math.tan(fov / 2) * (rect.width / Math.max(1, rect.height)));
-    return { yaw: v.yaw() + nx * (hfov / 2), pitch: v.pitch() + ny * (fov / 2) };
+  function startSmoothCameraLoop() {
+    function step() {
+      if (!localUserInteracting && targetCam && window.viewer) {
+        var v = getActiveView();
+        if (v) {
+          if (!curSmoothCam) {
+            curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
+          }
+          var dYaw = targetCam.yaw - curSmoothCam.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          var dPitch = targetCam.pitch - curSmoothCam.pitch;
+          var dFov = targetCam.fov - curSmoothCam.fov;
+
+          if (Math.abs(dYaw) > 0.0002 || Math.abs(dPitch) > 0.0002 || Math.abs(dFov) > 0.0002) {
+            curSmoothCam.yaw += dYaw * 0.25;
+            curSmoothCam.pitch += dPitch * 0.25;
+            curSmoothCam.fov += dFov * 0.25;
+            if (typeof v.setYaw === 'function') {
+              v.setYaw(curSmoothCam.yaw);
+              v.setPitch(curSmoothCam.pitch);
+              v.setFov(curSmoothCam.fov);
+            } else if (typeof v.setParameters === 'function') {
+              v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
+            }
+            window.viewer._dirty = true;
+            if (typeof window.viewer.emit === 'function') window.viewer.emit('viewChange');
+          }
+        }
+      } else {
+        curSmoothCam = null;
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
   }
 
-  function yawPitchToScreen(yaw, pitch) {
-    var v = getActiveView();
-    if (!v) return null;
-    if (typeof v.coordinatesToScreen === 'function') return v.coordinatesToScreen({ yaw: yaw, pitch: pitch });
-    var panoEl = document.getElementById('pano') || document.body;
-    var rect = panoEl.getBoundingClientRect();
-    var fov = v.fov();
-    var hfov = 2 * Math.atan(Math.tan(fov / 2) * (rect.width / Math.max(1, rect.height)));
-    var dYaw = yaw - v.yaw();
-    while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-    while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-    return {
-      x: rect.left + ((dYaw / Math.max(0.01, hfov / 2)) * 0.5 + 0.5) * rect.width,
-      y: rect.top + (((pitch - v.pitch()) / Math.max(0.01, fov / 2)) * 0.5 + 0.5) * rect.height
-    };
-  }
-
-  function capturePlayerState(laserCoords) {
+  function capturePlayerState() {
     var st = {};
     var v = getActiveView();
     if (window.viewer) {
@@ -320,7 +293,6 @@
       if (sw) st.repair = Boolean(sw.checked);
       st.mapOpen = isMinimapOpenNow();
     }
-    if (laserCoords) st.laser = laserCoords;
     if (chatMessages.length) st.chat = chatMessages.slice(-30);
     return st;
   }
@@ -329,7 +301,6 @@
     return JSON.stringify({
       y: st.yaw, p: st.pitch, f: st.fov,
       s: st.sceneId, r: st.repair, m: st.mapOpen,
-      l: st.laser ? st.laser.id : 0,
       c: st.chat && st.chat.length ? st.chat[st.chat.length - 1].id : ''
     });
   }
@@ -357,58 +328,23 @@
       targetCam = targetViewObj;
     }
 
-    if (st.laser && st.laser.id !== lastAppliedTs) {
-      lastAppliedTs = st.laser.id;
-      var scr = yawPitchToScreen(st.laser.yaw, st.laser.pitch);
-      if (scr && scr.x != null) showLaserDot(scr.x, scr.y);
-    }
-
     if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
       onChatUpdateFn(st.chat);
     }
 
-    lastLocalSig = makeSignature(capturePlayerState(null));
+    lastLocalSig = makeSignature(capturePlayerState());
   }
-
-  var laserEl = document.createElement('div');
-  laserEl.className = 'wl-laser';
-  laserEl.style.opacity = '0';
-  document.body.appendChild(laserEl);
-  var laserHideTimer = null;
-
-  function showLaserDot(x, y) {
-    laserEl.style.left = x + 'px';
-    laserEl.style.top = y + 'px';
-    laserEl.style.opacity = '1';
-    clearTimeout(laserHideTimer);
-    laserHideTimer = setTimeout(function () { laserEl.style.opacity = '0'; }, 1800);
-  }
-  var pendingLaser = null;
-  var laserModeArmed = false;
 
   function bindBidirectionalControls() {
     var panoEl = document.getElementById('pano');
     if (panoEl) {
-      var downX = 0, downY = 0, downTime = 0;
-      panoEl.addEventListener('pointerdown', function (e) {
+      panoEl.addEventListener('pointerdown', function () {
         localUserInteracting = true;
         targetCam = null;
-        downX = e.clientX;
-        downY = e.clientY;
-        downTime = Date.now();
       }, { passive: true });
 
-      window.addEventListener('pointerup', function (e) {
+      window.addEventListener('pointerup', function () {
         if (localUserInteracting) {
-          var dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-          var dt = Date.now() - downTime;
-          if (laserModeArmed || (dist < 6 && dt < 260)) {
-            var coords = screenToYawPitch(e.clientX, e.clientY);
-            if (coords) {
-              pendingLaser = { id: Date.now(), yaw: coords.yaw, pitch: coords.pitch };
-              showLaserDot(e.clientX, e.clientY);
-            }
-          }
           setTimeout(function () { localUserInteracting = false; }, 120);
         }
       }, { passive: true });
@@ -430,13 +366,11 @@
       bar.innerHTML =
         '<span>🟢 Эфир · Код: <b>' + code + '</b></span>' +
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
-        '<button type="button" id="wlLaserBtn" style="background:#334155;color:#fff;">🔴 Указка</button>' +
         chatBtnHtml +
         '<button type="button" id="wlStopHostBtn" style="background:#dc2626;color:#fff;">Завершить</button>';
     } else {
       bar.innerHTML =
-        '<span>🟢 Совместный просмотр с менеджером</span>' +
-        '<button type="button" id="wlLaserBtn" style="background:#334155;color:#fff;">🔴 Указка</button>' +
+        '<span>🟢 Онлайн</span>' +
         chatBtnHtml;
     }
     document.body.appendChild(bar);
@@ -534,15 +468,6 @@
       renderChatList();
     };
 
-    var laserBtn = document.getElementById('wlLaserBtn');
-    if (laserBtn) {
-      laserBtn.onclick = function () {
-        laserModeArmed = !laserModeArmed;
-        laserBtn.style.background = laserModeArmed ? '#ef4444' : '#334155';
-        laserBtn.textContent = laserModeArmed ? '🔴 Указка ВКЛ' : '🔴 Указка';
-      };
-    }
-
     if (isHost) {
       document.getElementById('wlCopyLinkBtn').onclick = function () {
         var b = this;
@@ -568,16 +493,14 @@
 
     async function syncLoop() {
       if (!active) return;
-      var curSt = capturePlayerState(pendingLaser);
-      var hasLaser = Boolean(pendingLaser);
+      var curSt = capturePlayerState();
       var hasChat = pendingChatCount > 0;
-      pendingLaser = null;
       pendingChatCount = 0;
 
       var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
 
-      if (sig !== lastLocalSig || hasLaser || hasChat) {
+      if (sig !== lastLocalSig || hasChat) {
         lastLocalSig = sig;
         curSt.stateTs = Date.now();
         if (curSt.sceneId && curSt.sceneId !== prevSc) {
@@ -617,7 +540,7 @@
     if (hostRoom) return;
     var code = existingCode;
     if (!code) {
-      var initSt = capturePlayerState(null);
+      var initSt = capturePlayerState();
       initSt.stateTs = Date.now();
       var res = await apiCall({ action: 'start', zhkId: ZHK_ID, projectId: window.location.pathname, state: initSt });
       if (!res || !res.ok) {
@@ -632,6 +555,10 @@
   }
 
   function init() {
+    if (!window.viewer) {
+      setTimeout(init, 60);
+      return;
+    }
     mountWatermarkButton();
     var savedHostRoom = null;
     try { savedHostRoom = sessionStorage.getItem(HOST_ROOM_KEY); } catch (e) {}
