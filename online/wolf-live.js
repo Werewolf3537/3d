@@ -244,7 +244,8 @@
     return null;
   }
 
-  var isFollowingRemote = false;
+  var isApplyingRemoteCam = false;
+  var camDirtyByUser = false;
 
   function startSmoothCameraLoop() {
     function step() {
@@ -253,32 +254,29 @@
         window.viewer._velPitch = 0;
         var v = getActiveView();
         if (v) {
-          if (!curSmoothCam) {
-            curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
-          }
-          var dYaw = targetCam.yaw - curSmoothCam.yaw;
+          var curY = v.yaw();
+          var curP = v.pitch();
+          var curF = v.fov();
+          var dYaw = targetCam.yaw - curY;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          var dPitch = targetCam.pitch - curSmoothCam.pitch;
-          var dFov = targetCam.fov - curSmoothCam.fov;
+          var dPitch = targetCam.pitch - curP;
+          var dFov = targetCam.fov - curF;
 
-          if (Math.abs(dYaw) > 0.0003 || Math.abs(dPitch) > 0.0003 || Math.abs(dFov) > 0.0003) {
-            isFollowingRemote = true;
-            curSmoothCam.yaw += dYaw * 0.28;
-            curSmoothCam.pitch += dPitch * 0.28;
-            curSmoothCam.fov += dFov * 0.28;
-            v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
+          if (Math.abs(dYaw) > 0.0005 || Math.abs(dPitch) > 0.0005 || Math.abs(dFov) > 0.0005) {
+            isApplyingRemoteCam = true;
+            v.setParameters({
+              yaw: curY + dYaw * 0.32,
+              pitch: curP + dPitch * 0.32,
+              fov: curF + dFov * 0.32
+            });
             window.viewer._dirty = true;
             if (typeof window.viewer.emit === 'function') window.viewer.emit('viewChange');
+            isApplyingRemoteCam = false;
           } else {
-            isFollowingRemote = false;
             targetCam = null;
-            curSmoothCam = null;
-            lastLocalSig = makeSignature(capturePlayerState());
           }
         }
-      } else {
-        curSmoothCam = null;
       }
       requestAnimationFrame(step);
     }
@@ -333,37 +331,32 @@
 
     if (targetViewObj && !localUserInteracting) {
       targetCam = targetViewObj;
-      isFollowingRemote = true;
     }
 
     if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
       onChatUpdateFn(st.chat);
     }
 
-    if (!isFollowingRemote) {
-      lastLocalSig = makeSignature(capturePlayerState());
-    }
+    lastLocalSig = makeSignature(capturePlayerState());
   }
 
   function bindBidirectionalControls() {
+    if (window.viewer && typeof window.viewer.addEventListener === 'function') {
+      window.viewer.addEventListener('viewChange', function () {
+        if (!isApplyingRemoteCam) {
+          camDirtyByUser = true;
+        }
+      });
+    }
     var panoEl = document.getElementById('pano');
     if (panoEl) {
-      var markUserActive = function () {
+      panoEl.addEventListener('pointerdown', function () {
         localUserInteracting = true;
-        isFollowingRemote = false;
         targetCam = null;
-        curSmoothCam = null;
-      };
-      panoEl.addEventListener('pointerdown', markUserActive, { passive: true });
-      panoEl.addEventListener('wheel', function () {
-        markUserActive();
-        clearTimeout(panoEl._wheelTimer);
-        panoEl._wheelTimer = setTimeout(function () { localUserInteracting = false; }, 220);
       }, { passive: true });
-
       window.addEventListener('pointerup', function () {
         if (localUserInteracting) {
-          setTimeout(function () { localUserInteracting = false; }, 160);
+          setTimeout(function () { localUserInteracting = false; }, 140);
         }
       }, { passive: true });
     }
@@ -384,8 +377,16 @@
       bar.innerHTML =
         '<span>🟢 Эфир · Код: <b>' + code + '</b></span>' +
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
-        chatBtnHtml +
-        '<button type="button" id="wlStopHostBtn" style="background:#dc2626;color:#fff;">Завершить</button>';
+        chatBtnHtml;
+
+      var stopOnExit = function () {
+        try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(API_URL, JSON.stringify({ action: 'stop', code: code }));
+        }
+      };
+      window.addEventListener('pagehide', stopOnExit);
+      window.addEventListener('beforeunload', stopOnExit);
     } else {
       bar.innerHTML =
         '<span>🟢 Онлайн</span>' +
@@ -493,14 +494,6 @@
         b.textContent = '✓ Скопировано';
         setTimeout(function () { b.textContent = '📋 Ссылка клиенту'; }, 1600);
       };
-      document.getElementById('wlStopHostBtn').onclick = async function () {
-        window.WOLF_LIVE_ACTIVE = false;
-        hostRoom = null;
-        try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
-        await apiCall({ action: 'stop', code: code });
-        bar.remove();
-        chatBox.remove();
-      };
     }
 
     bindBidirectionalControls();
@@ -517,8 +510,10 @@
 
       var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
+      var needPush = (sig !== lastLocalSig) || camDirtyByUser || hasChat;
+      camDirtyByUser = false;
 
-      if ((!isFollowingRemote && sig !== lastLocalSig) || hasChat) {
+      if (needPush) {
         lastLocalSig = sig;
         curSt.stateTs = Date.now();
         if (curSt.sceneId && curSt.sceneId !== prevSc) {
