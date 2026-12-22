@@ -382,19 +382,21 @@
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
         chatBtnHtml;
 
-      var stopOnExit = function () {
-        try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
-        if (navigator.sendBeacon) {
-          navigator.sendBeacon(API_URL, JSON.stringify({ action: 'stop', code: code }));
-        }
-      };
-      window.addEventListener('pagehide', stopOnExit);
-      window.addEventListener('beforeunload', stopOnExit);
     } else {
       bar.innerHTML =
         '<span>🟢 Онлайн</span>' +
         chatBtnHtml;
     }
+    var stopOnExit = function () {
+      if (isHost) {
+        try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
+      }
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(API_URL, JSON.stringify({ action: 'stop', code: code }));
+      }
+    };
+    window.addEventListener('pagehide', stopOnExit);
+    window.addEventListener('beforeunload', stopOnExit);
     document.body.appendChild(bar);
 
     var chatBox = document.createElement('div');
