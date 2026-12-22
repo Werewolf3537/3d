@@ -173,6 +173,8 @@
   var targetCam = null;
   var curSmoothCam = null;
   var lastSentSceneId = '';
+  var lastRepairState = null;
+  var clientRepairOverride = null;
 
   function getActiveSceneIdNow() {
     if (window.currentActiveSceneId) return String(window.currentActiveSceneId);
@@ -187,13 +189,16 @@
 
   function startSmoothCameraLoop() {
     function step() {
+      // Глушим автопоказ, пока идёт прямой эфир
+      if (window.viewer && typeof window.viewer.stopMovement === 'function') {
+        try { window.viewer.stopMovement(); } catch (e) {}
+      }
       if (!clientDetached && targetCam && window.viewer && typeof window.viewer.view === 'function') {
         var v = window.viewer.view();
         if (v) {
           if (!curSmoothCam) {
             curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
           }
-          // Кратчайший путь поворота по кругу (через -PI / +PI без резкого разворота на 360°)
           var dYaw = targetCam.yaw - curSmoothCam.yaw;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -201,9 +206,9 @@
           var dFov = targetCam.fov - curSmoothCam.fov;
 
           if (Math.abs(dYaw) > 0.0002 || Math.abs(dPitch) > 0.0002 || Math.abs(dFov) > 0.0002) {
-            curSmoothCam.yaw += dYaw * 0.18;
-            curSmoothCam.pitch += dPitch * 0.18;
-            curSmoothCam.fov += dFov * 0.18;
+            curSmoothCam.yaw += dYaw * 0.24;
+            curSmoothCam.pitch += dPitch * 0.24;
+            curSmoothCam.fov += dFov * 0.24;
             v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
             window.viewer._dirty = true;
           }
@@ -214,6 +219,13 @@
       requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
+  }
+
+  function setRepairSwitchSilently(val) {
+    var sw = document.getElementById('finish-variant-toggle-btn');
+    if (!sw || Boolean(sw.checked) === Boolean(val)) return;
+    sw.checked = Boolean(val);
+    sw.dispatchEvent(new Event('change'));
   }
 
   function capturePlayerState(laserCoords) {
@@ -243,18 +255,23 @@
   function applyPlayerState(st) {
     if (!st) return;
     var curSc = getActiveSceneIdNow();
+    var targetViewObj = (typeof st.yaw === 'number') ? { yaw: st.yaw, pitch: st.pitch, fov: st.fov || 1.3 } : null;
+
     if (st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
-      window.editorSwitchToScene(st.sceneId);
-      curSmoothCam = null; // Сброс инерции при входе в новую комнату
+      window.editorSwitchToScene(st.sceneId, targetViewObj);
+      curSmoothCam = targetViewObj ? Object.assign({}, targetViewObj) : null;
     }
-    var sw = document.getElementById('finish-variant-toggle-btn');
-    if (sw && typeof st.repair === 'boolean' && Boolean(sw.checked) !== st.repair) {
-      sw.checked = st.repair;
-      sw.dispatchEvent(new Event('change'));
+
+    if (typeof st.repair === 'boolean' && st.repair !== lastRepairState) {
+      lastRepairState = st.repair;
+      setRepairSwitchSilently(st.repair);
+      if (targetViewObj) curSmoothCam = Object.assign({}, targetViewObj);
     }
-    if (typeof st.yaw === 'number') {
-      targetCam = { yaw: st.yaw, pitch: st.pitch, fov: st.fov || 1.3 };
+
+    if (targetViewObj) {
+      targetCam = targetViewObj;
     }
+
     if (st.laser && st.laser.id !== lastAppliedTs && window.viewer && typeof window.viewer.view === 'function') {
       lastAppliedTs = st.laser.id;
       var scr = window.viewer.view().coordinatesToScreen({ yaw: st.laser.yaw, pitch: st.laser.pitch });
@@ -304,11 +321,10 @@
     };
 
     document.getElementById('wlStopHostBtn').onclick = async function () {
-      clearInterval(pushTimer);
-      try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
-      await apiCall({ action: 'stop', code: hostRoom });
-      bar.remove();
       hostRoom = null;
+      try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
+      await apiCall({ action: 'stop', code: code });
+      bar.remove();
     };
 
     var pendingLaser = null;
@@ -322,15 +338,19 @@
       });
     }
 
-    pushTimer = setInterval(function () {
+    // Последовательный цикл без наложения запросов (никаких очередей и задержек)
+    async function hostLoop() {
       if (!hostRoom) return;
       var st = capturePlayerState(pendingLaser);
       pendingLaser = null;
       var serialized = JSON.stringify({ y: st.yaw, p: st.pitch, f: st.fov, s: st.sceneId, r: st.repair, l: st.laser });
-      if (serialized === lastStateJson) return;
-      lastStateJson = serialized;
-      apiCall({ action: 'push', code: hostRoom, state: st });
-    }, 150);
+      if (serialized !== lastStateJson) {
+        lastStateJson = serialized;
+        await apiCall({ action: 'push', code: hostRoom, state: st });
+      }
+      if (hostRoom) setTimeout(hostLoop, 80);
+    }
+    hostLoop();
   }
 
   async function startViewerMode(code) {
@@ -344,6 +364,14 @@
 
     var startHint = document.getElementById('start-controls-hint');
     if (startHint) startHint.classList.remove('is-visible');
+
+    // Разрешаем клиенту самому нажимать тумблер Ремонт без обратного отката
+    var sw = document.getElementById('finish-variant-toggle-btn');
+    if (sw) {
+      sw.addEventListener('change', function () {
+        lastRepairState = Boolean(sw.checked);
+      });
+    }
 
     var bar = document.createElement('div');
     bar.className = 'wl-bar';
@@ -361,15 +389,20 @@
 
     startSmoothCameraLoop();
     applyPlayerState(first.state);
-    pollTimer = setInterval(async function () {
+
+    var activeViewer = true;
+    async function viewerLoop() {
+      if (!activeViewer) return;
       var res = await apiCall({ action: 'poll', code: code });
       if (!res || !res.active) {
-        clearInterval(pollTimer);
+        activeViewer = false;
         bar.remove();
         return;
       }
       applyPlayerState(res.state);
-    }, 160);
+      if (activeViewer) setTimeout(viewerLoop, 90);
+    }
+    setTimeout(viewerLoop, 90);
   }
 
   function init() {

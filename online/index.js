@@ -154,9 +154,13 @@
     }
   });
   window.viewer = viewer;
-  window.editorSwitchToScene = function(id) {
+  window.editorSwitchToScene = function(id, targetView) {
     var sc = findSceneById(id);
-    if (sc) switchScene(sc, false);
+    if (!sc) return;
+    if (targetView && sc.scene && typeof sc.scene.view === 'function' && sc.scene.view()) {
+      sc.scene.view().setParameters(targetView);
+    }
+    switchScene(sc, Boolean(targetView));
   };
 
   // Умный скролл в iframe и защита от прокрутки страницы при тач-жестах
