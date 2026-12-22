@@ -56,15 +56,15 @@
   var TV_HIDE_HOTSPOTS = true;      // true = скрывать хотспоты во время автопоказа, false = оставлять
   var SMART_SCROLL = true;          // true = умный скролл в iframe (зум после клика или с Ctrl)
   var START_WITH_REPAIR = false;    // true = старт с ремонтом (_REPAIR), false = без ремонта
-  var START_SCENE_INDEX = 1;        // Индекс стартовой сцены (нумерация с 0)
+  var START_SCENE_INDEX = 2;        // Индекс стартовой сцены (нумерация с 0)
   var KEEP_VIEW_ANGLE = true;       // true = смотреть по ходу движения, false = стартовый ракурс сцены (initialViewParameters)
-  var APARTMENT_TITLE = "СТУДИЯ | 30м²";
-  var TILES_URL = "https://storage.yandexcloud.net/3d-zhk-mayakovsky/tip1-s30/tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
+  var APARTMENT_TITLE = "1-КОМНАТНАЯ | 41м²";
+  var TILES_URL = "tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
   var CAMERA_DRAG_SPEED = 0.65;     // Скорость вращения камеры (0.3 - плавно, 1.0 - стандарт)
   var CAMERA_INERTIA = 4.5;         // Затухание инерции (2.0 - длинный докат, 8.0 - быстрая остановка)
   var RADAR_ANGLE_OFFSET = 0;     // Базовый угол поворота луча радара (0 - 360 градусов)
-  var ONLINE_ZHK_ID = "mayakovsky";           // Код ЖК для онлайн-показа (если пусто — функция отключена)
-  var ONLINE_SHOW_URL = "https://functions.yandexcloud.net/d4e33sb9b1c6d8derego";         // URL облачной функции онлайн-показа в Yandex Cloud
+  var ONLINE_ZHK_ID = "";           // Код ЖК для онлайн-показа (если пусто — функция отключена)
+  var ONLINE_SHOW_URL = "";         // URL облачной функции онлайн-показа в Yandex Cloud
   // =========================================================================
 
   var extCfg = (data && data.config) ? data.config : {};

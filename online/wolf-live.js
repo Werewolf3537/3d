@@ -39,8 +39,20 @@
     '.wl-proj-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1a2026;border:1px solid #2c353f;padding:10px 12px;border-radius:8px;font-size:13px;}',
     '.wl-proj-btn{padding:6px 11px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}',
     '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.55);font-family:system-ui,sans-serif;}',
-    '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;}',
-    '.wl-laser{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 16px #ef4444;pointer-events:none;z-index:99970;transition:opacity .25s;}'
+    '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;}',
+    '.wl-badge{position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;border-radius:999px;text-align:center;padding:0 4px;display:none;}',
+    '.wl-laser{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 16px #ef4444;pointer-events:none;z-index:99970;transition:opacity .25s;}',
+    '.wl-chat-box{position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:99985;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
+    '.wl-chat-box.is-open{display:flex;}',
+    '.wl-chat-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e293b;border-bottom:1px solid #334155;font-size:12.5px;font-weight:600;}',
+    '.wl-chat-msgs{max-height:220px;min-height:110px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}',
+    '.wl-msg{max-width:82%;padding:7px 10px;border-radius:10px;line-height:1.35;word-break:break-word;}',
+    '.wl-msg.mine{align-self:flex-end;background:#0284c7;color:#fff;border-bottom-right-radius:3px;}',
+    '.wl-msg.theirs{align-self:flex-start;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-bottom-left-radius:3px;}',
+    '.wl-msg-meta{font-size:10px;opacity:.7;margin-bottom:2px;}',
+    '.wl-chat-form{display:flex;gap:6px;padding:8px;border-top:1px solid #334155;background:#0f172a;}',
+    '.wl-chat-inp{flex:1;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12.5px;outline:none;user-select:text!important;}',
+    '.wl-chat-send{padding:7px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:600;cursor:pointer;}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -244,6 +256,44 @@
     requestAnimationFrame(step);
   }
 
+  var chatMessages = new Array();
+  var pendingChatCount = 0;
+  var chatOpen = false;
+  var unreadCount = 0;
+  var onChatUpdateFn = null;
+
+  function screenToYawPitch(clientX, clientY) {
+    if (!window.viewer || typeof window.viewer.view !== 'function') return null;
+    var v = window.viewer.view();
+    if (!v) return null;
+    if (typeof v.screenToCoordinates === 'function') return v.screenToCoordinates({ x: clientX, y: clientY });
+    var panoEl = document.getElementById('pano') || document.body;
+    var rect = panoEl.getBoundingClientRect();
+    var nx = ((clientX - rect.left) / rect.width - 0.5) * 2;
+    var ny = ((clientY - rect.top) / rect.height - 0.5) * 2;
+    var fov = v.fov();
+    var hfov = 2 * Math.atan(Math.tan(fov / 2) * (rect.width / Math.max(1, rect.height)));
+    return { yaw: v.yaw() + nx * (hfov / 2), pitch: v.pitch() + ny * (fov / 2) };
+  }
+
+  function yawPitchToScreen(yaw, pitch) {
+    if (!window.viewer || typeof window.viewer.view !== 'function') return null;
+    var v = window.viewer.view();
+    if (!v) return null;
+    if (typeof v.coordinatesToScreen === 'function') return v.coordinatesToScreen({ yaw: yaw, pitch: pitch });
+    var panoEl = document.getElementById('pano') || document.body;
+    var rect = panoEl.getBoundingClientRect();
+    var fov = v.fov();
+    var hfov = 2 * Math.atan(Math.tan(fov / 2) * (rect.width / Math.max(1, rect.height)));
+    var dYaw = yaw - v.yaw();
+    while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+    while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+    return {
+      x: rect.left + ((dYaw / Math.max(0.01, hfov / 2)) * 0.5 + 0.5) * rect.width,
+      y: rect.top + (((pitch - v.pitch()) / Math.max(0.01, fov / 2)) * 0.5 + 0.5) * rect.height
+    };
+  }
+
   function capturePlayerState(laserCoords) {
     var st = {};
     if (window.viewer && typeof window.viewer.view === 'function') {
@@ -260,6 +310,7 @@
       st.mapOpen = isMinimapOpenNow();
     }
     if (laserCoords) st.laser = laserCoords;
+    if (chatMessages.length) st.chat = chatMessages.slice(-30);
     return st;
   }
 
@@ -267,7 +318,8 @@
     return JSON.stringify({
       y: st.yaw, p: st.pitch, f: st.fov,
       s: st.sceneId, r: st.repair, m: st.mapOpen,
-      l: st.laser ? st.laser.id : 0
+      l: st.laser ? st.laser.id : 0,
+      c: st.chat && st.chat.length ? st.chat[st.chat.length - 1].id : ''
     });
   }
 
@@ -294,13 +346,16 @@
       targetCam = targetViewObj;
     }
 
-    if (st.laser && st.laser.id !== lastAppliedTs && window.viewer && typeof window.viewer.view === 'function') {
+    if (st.laser && st.laser.id !== lastAppliedTs) {
       lastAppliedTs = st.laser.id;
-      var scr = window.viewer.view().coordinatesToScreen({ yaw: st.laser.yaw, pitch: st.laser.pitch });
+      var scr = yawPitchToScreen(st.laser.yaw, st.laser.pitch);
       if (scr && scr.x != null) showLaserDot(scr.x, scr.y);
     }
 
-    // Обновляем локальную сигнатуру, чтобы принятое состояние не отправилось обратно по кругу
+    if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
+      onChatUpdateFn(st.chat);
+    }
+
     lastLocalSig = makeSignature(capturePlayerState(null));
   }
 
@@ -336,9 +391,8 @@
         if (localUserInteracting) {
           var dist = Math.hypot(e.clientX - downX, e.clientY - downY);
           var dt = Date.now() - downTime;
-          // Короткий клик/тап без перетаскивания (или активный режим указки) ставит лазерную точку у обоих
-          if ((laserModeArmed || (dist < 6 && dt < 260)) && window.viewer && window.viewer.view()) {
-            var coords = window.viewer.view().screenToCoordinates({ x: e.clientX, y: e.clientY });
+          if (laserModeArmed || (dist < 6 && dt < 260)) {
+            var coords = screenToYawPitch(e.clientX, e.clientY);
             if (coords) {
               pendingLaser = { id: Date.now(), yaw: coords.yaw, pitch: coords.pitch };
               showLaserDot(e.clientX, e.clientY);
@@ -358,18 +412,114 @@
     var bar = document.createElement('div');
     bar.className = 'wl-bar';
 
+    var chatBtnHtml = '<button type="button" id="wlChatToggleBtn" style="background:#334155;color:#fff;">💬 Чат<span id="wlChatBadge" class="wl-badge">0</span></button>';
     if (isHost) {
       bar.innerHTML =
         '<span>🟢 Эфир · Код: <b>' + code + '</b></span>' +
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
         '<button type="button" id="wlLaserBtn" style="background:#334155;color:#fff;">🔴 Указка</button>' +
+        chatBtnHtml +
         '<button type="button" id="wlStopHostBtn" style="background:#dc2626;color:#fff;">Завершить</button>';
     } else {
       bar.innerHTML =
         '<span>🟢 Совместный просмотр с менеджером</span>' +
-        '<button type="button" id="wlLaserBtn" style="background:#334155;color:#fff;">🔴 Указка</button>';
+        '<button type="button" id="wlLaserBtn" style="background:#334155;color:#fff;">🔴 Указка</button>' +
+        chatBtnHtml;
     }
     document.body.appendChild(bar);
+
+    var chatBox = document.createElement('div');
+    chatBox.className = 'wl-chat-box';
+    chatBox.innerHTML =
+      '<div class="wl-chat-head"><span>💬 Чат показа</span><button type="button" id="wlChatCloseBtn" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">&times;</button></div>' +
+      '<div class="wl-chat-msgs" id="wlChatMsgs"></div>' +
+      '<form class="wl-chat-form" id="wlChatForm"><input type="text" id="wlChatInp" class="wl-chat-inp" placeholder="Написать сообщение..." autocomplete="off"><button type="submit" class="wl-chat-send">➤</button></form>';
+    document.body.appendChild(chatBox);
+
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) {
+      chatBox.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+
+    var myRole = isHost ? 'host' : 'guest';
+    var chatMsgsEl = document.getElementById('wlChatMsgs');
+    var chatBadgeEl = document.getElementById('wlChatBadge');
+
+    function updateBadge() {
+      if (!chatBadgeEl) return;
+      if (unreadCount > 0 && !chatOpen) {
+        chatBadgeEl.textContent = String(unreadCount);
+        chatBadgeEl.style.display = 'inline-block';
+      } else {
+        chatBadgeEl.style.display = 'none';
+      }
+    }
+
+    function renderChatList() {
+      if (!chatMsgsEl) return;
+      chatMsgsEl.innerHTML = '';
+      chatMessages.forEach(function (m) {
+        var div = document.createElement('div');
+        var isMine = m.sender === myRole;
+        div.className = 'wl-msg ' + (isMine ? 'mine' : 'theirs');
+        var who = isMine ? 'Вы' : (m.sender === 'host' ? 'Менеджер' : 'Клиент');
+        var safeTxt = String(m.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        div.innerHTML = '<div class="wl-msg-meta">' + who + '</div>' + safeTxt;
+        chatMsgsEl.appendChild(div);
+      });
+      chatMsgsEl.scrollTop = chatMsgsEl.scrollHeight;
+    }
+
+    onChatUpdateFn = function (remoteChat) {
+      var known = new Set(chatMessages.map(function (m) { return m.id; }));
+      var hasNew = false;
+      remoteChat.forEach(function (m) {
+        if (m && m.id && !known.has(m.id)) {
+          known.add(m.id);
+          chatMessages.push(m);
+          if (m.sender !== myRole) {
+            hasNew = true;
+            if (!chatOpen) unreadCount++;
+          }
+        }
+      });
+      chatMessages.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      if (chatMessages.length > 30) chatMessages = chatMessages.slice(-30);
+      renderChatList();
+      updateBadge();
+      if (hasNew) {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) {
+            var ac = new Ctx(), osc = ac.createOscillator(), g = ac.createGain();
+            osc.frequency.value = 880;
+            g.gain.setValueAtTime(0.05, ac.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.15);
+            osc.connect(g); g.connect(ac.destination); osc.start(); osc.stop(ac.currentTime + 0.15);
+          }
+        } catch (e) {}
+      }
+    };
+
+    document.getElementById('wlChatToggleBtn').onclick = function () {
+      chatOpen = !chatOpen;
+      chatBox.classList.toggle('is-open', chatOpen);
+      if (chatOpen) { unreadCount = 0; updateBadge(); renderChatList(); }
+    };
+    document.getElementById('wlChatCloseBtn').onclick = function () {
+      chatOpen = false;
+      chatBox.classList.remove('is-open');
+    };
+    document.getElementById('wlChatForm').onsubmit = function (e) {
+      e.preventDefault();
+      var inp = document.getElementById('wlChatInp');
+      var txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      chatMessages.push({ id: myRole + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), sender: myRole, text: txt, ts: Date.now() });
+      if (chatMessages.length > 30) chatMessages = chatMessages.slice(-30);
+      pendingChatCount++;
+      renderChatList();
+    };
 
     var laserBtn = document.getElementById('wlLaserBtn');
     if (laserBtn) {
@@ -392,6 +542,7 @@
         try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
         await apiCall({ action: 'stop', code: code });
         bar.remove();
+        chatBox.remove();
       };
     }
 
@@ -405,12 +556,14 @@
       if (!active) return;
       var curSt = capturePlayerState(pendingLaser);
       var hasLaser = Boolean(pendingLaser);
+      var hasChat = pendingChatCount > 0;
       pendingLaser = null;
+      pendingChatCount = 0;
 
       var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
 
-      if (sig !== lastLocalSig || hasLaser) {
+      if (sig !== lastLocalSig || hasLaser || hasChat) {
         lastLocalSig = sig;
         curSt.stateTs = Date.now();
         if (curSt.sceneId && curSt.sceneId !== prevSc) {
@@ -425,6 +578,7 @@
       if (!res || !res.active) {
         active = false;
         bar.remove();
+        chatBox.remove();
         if (!isHost) {
           params.delete('online');
           try { window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '')); } catch (e) {}
@@ -451,7 +605,10 @@
       var initSt = capturePlayerState(null);
       initSt.stateTs = Date.now();
       var res = await apiCall({ action: 'start', zhkId: ZHK_ID, projectId: window.location.pathname, state: initSt });
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) {
+        alert('Ошибка запуска эфира: ' + ((res && res.error) || 'нет ответа от функции'));
+        return;
+      }
       code = res.code;
     }
     hostRoom = code;
