@@ -268,7 +268,7 @@
           var dFov = targetCam.fov - curF;
 
           if (Math.abs(dYaw) > 0.0001 || Math.abs(dPitch) > 0.0001 || Math.abs(dFov) > 0.0001) {
-            var ease = 1 - Math.exp(-7.5 * dt);
+            var ease = 1 - Math.exp(-3.8 * dt);
             isApplyingRemoteCam = true;
             v.setParameters({
               yaw: curY + dYaw * ease,
