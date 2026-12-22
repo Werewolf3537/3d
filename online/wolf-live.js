@@ -228,8 +228,8 @@
       if (window.viewer && typeof window.viewer.stopMovement === 'function') {
         try { window.viewer.stopMovement(); } catch (e) {}
       }
-      if (!localUserInteracting && targetCam && window.viewer && typeof window.viewer.view === 'function') {
-        var v = window.viewer.view();
+      if (!localUserInteracting && targetCam && window.viewer) {
+        var v = getActiveView();
         if (v) {
           if (!curSmoothCam) {
             curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
@@ -262,9 +262,21 @@
   var unreadCount = 0;
   var onChatUpdateFn = null;
 
+  function getActiveView() {
+    if (!window.viewer) return null;
+    if (typeof window.viewer.view === 'function') {
+      var v1 = window.viewer.view();
+      if (v1) return v1;
+    }
+    if (typeof window.viewer.scene === 'function') {
+      var sc = window.viewer.scene();
+      if (sc && typeof sc.view === 'function') return sc.view();
+    }
+    return null;
+  }
+
   function screenToYawPitch(clientX, clientY) {
-    if (!window.viewer || typeof window.viewer.view !== 'function') return null;
-    var v = window.viewer.view();
+    var v = getActiveView();
     if (!v) return null;
     if (typeof v.screenToCoordinates === 'function') return v.screenToCoordinates({ x: clientX, y: clientY });
     var panoEl = document.getElementById('pano') || document.body;
@@ -277,8 +289,7 @@
   }
 
   function yawPitchToScreen(yaw, pitch) {
-    if (!window.viewer || typeof window.viewer.view !== 'function') return null;
-    var v = window.viewer.view();
+    var v = getActiveView();
     if (!v) return null;
     if (typeof v.coordinatesToScreen === 'function') return v.coordinatesToScreen({ yaw: yaw, pitch: pitch });
     var panoEl = document.getElementById('pano') || document.body;
@@ -296,8 +307,8 @@
 
   function capturePlayerState(laserCoords) {
     var st = {};
-    if (window.viewer && typeof window.viewer.view === 'function') {
-      var v = window.viewer.view();
+    var v = getActiveView();
+    if (window.viewer) {
       if (v) {
         st.yaw = Number(v.yaw().toFixed(4));
         st.pitch = Number(v.pitch().toFixed(4));
@@ -405,6 +416,8 @@
   }
 
   async function runSharedSession(code, isHost) {
+    window.WOLF_LIVE_ACTIVE = true;
+    if (typeof window._wolfResetTvIdle === 'function') window._wolfResetTvIdle();
     var startHint = document.getElementById('start-controls-hint');
     if (startHint) startHint.classList.remove('is-visible');
 
@@ -538,6 +551,7 @@
         setTimeout(function () { b.textContent = '📋 Ссылка клиенту'; }, 1600);
       };
       document.getElementById('wlStopHostBtn').onclick = async function () {
+        window.WOLF_LIVE_ACTIVE = false;
         hostRoom = null;
         try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
         await apiCall({ action: 'stop', code: code });
@@ -576,6 +590,7 @@
 
       var res = await apiCall(payload);
       if (!res || !res.active) {
+        window.WOLF_LIVE_ACTIVE = false;
         active = false;
         bar.remove();
         chatBox.remove();

@@ -2405,7 +2405,7 @@
     };
 
     var startTvAutoShow = function() {
-      if (isAutoGuideRunning) return;
+      if (isAutoGuideRunning || window.WOLF_LIVE_ACTIVE) return;
       if (startControlsHint && startControlsHint.classList.contains('is-visible')) {
         startControlsHint.classList.remove('is-visible');
       }
@@ -2437,8 +2437,10 @@
     var resetTvIdleTimer = function() {
       stopTvAutoShow();
       clearTimeout(tvIdleTimer);
+      if (window.WOLF_LIVE_ACTIVE) return;
       tvIdleTimer = setTimeout(startTvAutoShow, TV_IDLE_MS);
     };
+    window._wolfResetTvIdle = resetTvIdleTimer;
 
     ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'].forEach(function(evt) {
       window.addEventListener(evt, resetTvIdleTimer, { passive: true, capture: true });
