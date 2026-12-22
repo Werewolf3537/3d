@@ -170,6 +170,52 @@
     }
   };
 
+  var targetCam = null;
+  var curSmoothCam = null;
+  var lastSentSceneId = '';
+
+  function getActiveSceneIdNow() {
+    if (window.currentActiveSceneId) return String(window.currentActiveSceneId);
+    try {
+      if (window.viewer && typeof window.viewer.scene === 'function' && Array.isArray(window.viewer._scenes) && window.APP_DATA && Array.isArray(window.APP_DATA.scenes)) {
+        var idx = window.viewer._scenes.indexOf(window.viewer.scene());
+        if (idx >= 0 && window.APP_DATA.scenes[idx]) return String(window.APP_DATA.scenes[idx].id);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function startSmoothCameraLoop() {
+    function step() {
+      if (!clientDetached && targetCam && window.viewer && typeof window.viewer.view === 'function') {
+        var v = window.viewer.view();
+        if (v) {
+          if (!curSmoothCam) {
+            curSmoothCam = { yaw: v.yaw(), pitch: v.pitch(), fov: v.fov() };
+          }
+          // Кратчайший путь поворота по кругу (через -PI / +PI без резкого разворота на 360°)
+          var dYaw = targetCam.yaw - curSmoothCam.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          var dPitch = targetCam.pitch - curSmoothCam.pitch;
+          var dFov = targetCam.fov - curSmoothCam.fov;
+
+          if (Math.abs(dYaw) > 0.0002 || Math.abs(dPitch) > 0.0002 || Math.abs(dFov) > 0.0002) {
+            curSmoothCam.yaw += dYaw * 0.18;
+            curSmoothCam.pitch += dPitch * 0.18;
+            curSmoothCam.fov += dFov * 0.18;
+            v.setParameters({ yaw: curSmoothCam.yaw, pitch: curSmoothCam.pitch, fov: curSmoothCam.fov });
+            window.viewer._dirty = true;
+          }
+        }
+      } else {
+        curSmoothCam = null;
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   function capturePlayerState(laserCoords) {
     var st = { ts: Date.now() };
     if (window.viewer && typeof window.viewer.view === 'function') {
@@ -179,7 +225,14 @@
         st.pitch = Number(v.pitch().toFixed(4));
         st.fov = Number(v.fov().toFixed(4));
       }
-      if (window.currentActiveSceneId) st.sceneId = window.currentActiveSceneId;
+      var scId = getActiveSceneIdNow();
+      if (scId) {
+        st.sceneId = scId;
+        if (scId !== lastSentSceneId) {
+          st.sceneChanged = true;
+          lastSentSceneId = scId;
+        }
+      }
       var sw = document.getElementById('finish-variant-toggle-btn');
       if (sw) st.repair = Boolean(sw.checked);
     }
@@ -189,20 +242,18 @@
 
   function applyPlayerState(st) {
     if (!st) return;
-    if (st.sceneId && window.currentActiveSceneId && st.sceneId !== window.currentActiveSceneId && typeof window.editorSwitchToScene === 'function') {
+    var curSc = getActiveSceneIdNow();
+    if (st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
       window.editorSwitchToScene(st.sceneId);
+      curSmoothCam = null; // Сброс инерции при входе в новую комнату
     }
     var sw = document.getElementById('finish-variant-toggle-btn');
     if (sw && typeof st.repair === 'boolean' && Boolean(sw.checked) !== st.repair) {
       sw.checked = st.repair;
       sw.dispatchEvent(new Event('change'));
     }
-    if (!clientDetached && window.viewer && typeof window.viewer.view === 'function' && typeof st.yaw === 'number') {
-      var v = window.viewer.view();
-      if (v) {
-        v.setParameters({ yaw: st.yaw, pitch: st.pitch, fov: st.fov || v.fov() });
-        window.viewer._dirty = true;
-      }
+    if (typeof st.yaw === 'number') {
+      targetCam = { yaw: st.yaw, pitch: st.pitch, fov: st.fov || 1.3 };
     }
     if (st.laser && st.laser.id !== lastAppliedTs && window.viewer && typeof window.viewer.view === 'function') {
       lastAppliedTs = st.laser.id;
@@ -279,7 +330,7 @@
       if (serialized === lastStateJson) return;
       lastStateJson = serialized;
       apiCall({ action: 'push', code: hostRoom, state: st });
-    }, 320);
+    }, 150);
   }
 
   async function startViewerMode(code) {
@@ -308,6 +359,7 @@
       followBtn.style.background = clientDetached ? '#007bff' : '#334155';
     };
 
+    startSmoothCameraLoop();
     applyPlayerState(first.state);
     pollTimer = setInterval(async function () {
       var res = await apiCall({ action: 'poll', code: code });
@@ -317,7 +369,7 @@
         return;
       }
       applyPlayerState(res.state);
-    }, 350);
+    }, 160);
   }
 
   function init() {
