@@ -248,7 +248,11 @@
   var camDirtyByUser = false;
 
   function startSmoothCameraLoop() {
-    function step() {
+    var lastFrameTs = performance.now();
+    function step(now) {
+      var dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
+      lastFrameTs = now;
+
       if (!localUserInteracting && targetCam && window.viewer) {
         window.viewer._velYaw = 0;
         window.viewer._velPitch = 0;
@@ -263,18 +267,17 @@
           var dPitch = targetCam.pitch - curP;
           var dFov = targetCam.fov - curF;
 
-          if (Math.abs(dYaw) > 0.0005 || Math.abs(dPitch) > 0.0005 || Math.abs(dFov) > 0.0005) {
+          if (Math.abs(dYaw) > 0.0001 || Math.abs(dPitch) > 0.0001 || Math.abs(dFov) > 0.0001) {
+            var ease = 1 - Math.exp(-7.5 * dt);
             isApplyingRemoteCam = true;
             v.setParameters({
-              yaw: curY + dYaw * 0.32,
-              pitch: curP + dPitch * 0.32,
-              fov: curF + dFov * 0.32
+              yaw: curY + dYaw * ease,
+              pitch: curP + dPitch * ease,
+              fov: curF + dFov * ease
             });
             window.viewer._dirty = true;
             if (typeof window.viewer.emit === 'function') window.viewer.emit('viewChange');
             isApplyingRemoteCam = false;
-          } else {
-            targetCam = null;
           }
         }
       }
