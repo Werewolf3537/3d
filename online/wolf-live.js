@@ -724,14 +724,29 @@
       }
     }
 
-    // Фоновый Web Worker таймер (не тормозится браузером при переключении на другую вкладку)
+    var lastActiveMoveTs = Date.now();
+    var lastIdleTickTs = 0;
+
+    // Фоновый Web Worker таймер: 90 мс при движении, 450 мс в покое (снижает число запросов в 5 раз без задержек)
     var bgWorker = null;
+    var onWorkerTick = function () {
+      if (!active) return;
+      var now = Date.now();
+      if (camDirtyByUser || pendingChatCount > 0 || pendingControlSwitch) {
+        lastActiveMoveTs = now;
+      }
+      var isBurst = (now - lastActiveMoveTs) < 1500;
+      if (isBurst || (now - lastIdleTickTs) >= 450) {
+        lastIdleTickTs = now;
+        syncLoop();
+      }
+    };
     try {
       var blob = new Blob(['setInterval(function(){postMessage(1);}, 90);'], { type: 'application/javascript' });
       bgWorker = new Worker(URL.createObjectURL(blob));
-      bgWorker.onmessage = function () { if (active) syncLoop(); };
+      bgWorker.onmessage = onWorkerTick;
     } catch (e) {
-      setInterval(function () { if (active) syncLoop(); }, 90);
+      setInterval(onWorkerTick, 90);
     }
 
     document.addEventListener('visibilitychange', function () {
