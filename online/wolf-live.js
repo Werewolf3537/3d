@@ -526,7 +526,7 @@
         var b = this;
         if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function () {});
         b.textContent = '✓ Скопировано';
-        setTimeout(function () { b.textContent = '📋 Ссылка клиенту'; }, 1600);
+        setTimeout(function () { b.textContent = '📋 Ссылка'; }, 1600);
       };
     }
 
