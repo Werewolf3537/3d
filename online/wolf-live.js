@@ -54,7 +54,9 @@
     '.wl-msg-meta{font-size:10px;opacity:.7;margin-bottom:2px;}',
     '.wl-chat-form{display:flex;gap:6px;padding:8px;border-top:1px solid #334155;background:#0f172a;}',
     '.wl-chat-inp{flex:1;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12.5px;outline:none;user-select:text!important;}',
-    '.wl-chat-send{padding:7px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:600;cursor:pointer;}'
+    '.wl-chat-send{padding:7px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:600;cursor:pointer;}',
+    '.wl-lock-shield{position:fixed;inset:0;z-index:99970;background:transparent;touch-action:none;cursor:not-allowed;display:none;}',
+    '.wl-lock-shield.is-active{display:block;}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -244,10 +246,10 @@
     return null;
   }
 
-  var myUid = 'u_' + Math.random().toString(36).slice(2, 9);
+  var activeController = 'host'; // 'host' | 'guest' — кто сейчас за рулём
+  var isControllerNow = false;
   var isApplyingRemoteCam = false;
   var camDirtyByUser = false;
-  var sceneLockUntil = 0;
 
   function startSmoothCameraLoop() {
     var lastFrameTs = performance.now();
@@ -255,7 +257,7 @@
       var dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
       lastFrameTs = now;
 
-      if (!localUserInteracting && targetCam && window.viewer) {
+      if (!isControllerNow && targetCam && window.viewer) {
         window.viewer._velYaw = 0;
         window.viewer._velPitch = 0;
         var v = getActiveView();
@@ -317,13 +319,19 @@
     });
   }
 
-  function applyRemoteState(st) {
+  function applyRemoteState(st, canApplyView) {
     if (!st) return;
+
+    if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
+      onChatUpdateFn(st.chat);
+    }
+
+    if (!canApplyView) return;
+
     var curSc = getActiveSceneIdNow();
     var targetViewObj = (typeof st.yaw === 'number') ? { yaw: st.yaw, pitch: st.pitch, fov: st.fov || 1.3 } : null;
-    var isSceneLocked = Date.now() < sceneLockUntil;
 
-    if (!isSceneLocked && st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
+    if (st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
       isApplyingRemoteCam = true;
       window.editorSwitchToScene(st.sceneId, targetViewObj);
       isApplyingRemoteCam = false;
@@ -338,15 +346,9 @@
       setMinimapOpenSilently(st.mapOpen);
     }
 
-    if (targetViewObj && !localUserInteracting && !isSceneLocked) {
+    if (targetViewObj) {
       targetCam = targetViewObj;
     }
-
-    if (Array.isArray(st.chat) && typeof onChatUpdateFn === 'function') {
-      onChatUpdateFn(st.chat);
-    }
-
-    lastLocalSig = makeSignature(capturePlayerState());
   }
 
   function bindBidirectionalControls() {
@@ -381,16 +383,26 @@
     var bar = document.createElement('div');
     bar.className = 'wl-bar';
 
+    var lockShield = document.createElement('div');
+    lockShield.className = 'wl-lock-shield';
+    ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'wheel', 'click', 'dblclick'].forEach(function (ev) {
+      lockShield.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { passive: false });
+    });
+    document.body.appendChild(lockShield);
+
     var chatBtnHtml = '<button type="button" id="wlChatToggleBtn" style="background:#334155;color:#fff;">💬 Чат<span id="wlChatBadge" class="wl-badge">0</span></button>';
     if (isHost) {
       bar.innerHTML =
-        '<span>🟢 Эфир · Код: <b>' + code + '</b></span>' +
+        '<span id="wlStatusLabel">🟢 Эфир · Код: <b>' + code + '</b></span>' +
+        '<button type="button" id="wlControlBtn" style="background:#f59e0b;color:#111;">🎮 Передать управление</button>' +
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
         chatBtnHtml;
-
     } else {
       bar.innerHTML =
-        '<span>🟢 Онлайн</span>' +
+        '<span id="wlStatusLabel">👀 Показ ведёт менеджер</span>' +
         chatBtnHtml;
     }
     var stopOnExit = function () {
@@ -510,33 +522,101 @@
     bindBidirectionalControls();
     startSmoothCameraLoop();
 
+    var pendingControlSwitch = false;
+
+    function updateControlUI(ctrl) {
+      activeController = (ctrl === 'guest') ? 'guest' : 'host';
+      isControllerNow = (isHost && activeController === 'host') || (!isHost && activeController === 'guest');
+      lockShield.classList.toggle('is-active', !isControllerNow);
+
+      if (isControllerNow) {
+        targetCam = null;
+        lastLocalSig = '';
+        camDirtyByUser = true;
+      }
+
+      var statusEl = document.getElementById('wlStatusLabel');
+      var ctrlBtn = document.getElementById('wlControlBtn');
+      if (isHost) {
+        if (activeController === 'host') {
+          if (statusEl) statusEl.innerHTML = '🟢 Вы ведёте · Код: <b>' + code + '</b>';
+          if (ctrlBtn) {
+            ctrlBtn.textContent = '🎮 Передать управление';
+            ctrlBtn.style.background = '#f59e0b';
+            ctrlBtn.style.color = '#111';
+          }
+        } else {
+          if (statusEl) statusEl.innerHTML = '👀 Управляет клиент · Код: <b>' + code + '</b>';
+          if (ctrlBtn) {
+            ctrlBtn.textContent = '👑 Вернуть управление';
+            ctrlBtn.style.background = '#16a34a';
+            ctrlBtn.style.color = '#fff';
+          }
+        }
+      } else {
+        if (statusEl) {
+          statusEl.innerHTML = (activeController === 'guest')
+            ? '🎮 Вы управляете показом'
+            : '👀 Показ ведёт менеджер';
+        }
+      }
+    }
+
+    if (isHost) {
+      var ctrlBtnEl = document.getElementById('wlControlBtn');
+      if (ctrlBtnEl) {
+        ctrlBtnEl.onclick = function () {
+          var nextCtrl = (activeController === 'host') ? 'guest' : 'host';
+          pendingControlSwitch = true;
+          updateControlUI(nextCtrl);
+        };
+      }
+    }
+
+    updateControlUI('host');
+
     var prevSc = getActiveSceneIdNow();
     var active = true;
 
     async function syncLoop() {
       if (!active) return;
-      var curSt = capturePlayerState();
       var hasChat = pendingChatCount > 0;
       pendingChatCount = 0;
 
-      if (curSt.sceneId && curSt.sceneId !== prevSc && !isApplyingRemoteCam) {
-        sceneLockUntil = Date.now() + 1500;
-        targetCam = null;
-        curSt.sceneChanged = true;
-        prevSc = curSt.sceneId;
-      }
-
-      var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
-      var needPush = (sig !== lastLocalSig) || camDirtyByUser || hasChat || Boolean(curSt.sceneChanged);
-      camDirtyByUser = false;
 
-      if (needPush) {
-        lastLocalSig = sig;
-        curSt.stateTs = Date.now();
-        curSt.uid = myUid;
-        payload.state = curSt;
-        lastRemoteTs = curSt.stateTs;
+      if (isControllerNow) {
+        var curSt = capturePlayerState();
+        if (curSt.sceneId && curSt.sceneId !== prevSc) {
+          curSt.sceneChanged = true;
+          prevSc = curSt.sceneId;
+        }
+        var sig = makeSignature(curSt);
+        var needPush = (sig !== lastLocalSig) || camDirtyByUser || hasChat || Boolean(curSt.sceneChanged) || pendingControlSwitch;
+        camDirtyByUser = false;
+
+        if (needPush) {
+          lastLocalSig = sig;
+          curSt.controller = activeController;
+          curSt.stateTs = Date.now();
+          if (pendingControlSwitch) {
+            curSt.sceneChanged = true;
+            pendingControlSwitch = false;
+          }
+          payload.state = curSt;
+          lastRemoteTs = curSt.stateTs;
+        }
+      } else if (hasChat || pendingControlSwitch) {
+        var msgOnlySt = {
+          controller: activeController,
+          chat: chatMessages.slice(-30),
+          stateTs: Date.now()
+        };
+        if (pendingControlSwitch) {
+          msgOnlySt.sceneChanged = true;
+          pendingControlSwitch = false;
+        }
+        payload.state = msgOnlySt;
       }
 
       var res = await apiCall(payload);
@@ -545,6 +625,7 @@
         active = false;
         bar.remove();
         chatBox.remove();
+        lockShield.remove();
         if (!isHost) {
           params.delete('online');
           try { window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '')); } catch (e) {}
@@ -552,13 +633,14 @@
         return;
       }
 
-      if (res.stateTs && res.stateTs > lastRemoteTs && res.state) {
-        lastRemoteTs = res.stateTs;
-        if (res.state.uid !== myUid) {
-          if (Date.now() >= sceneLockUntil && res.state.sceneId) {
-            prevSc = res.state.sceneId;
-          }
-          applyRemoteState(res.state);
+      if (res.state) {
+        if (!isHost && res.state.controller && res.state.controller !== activeController) {
+          updateControlUI(res.state.controller);
+        }
+        if (res.stateTs && res.stateTs > lastRemoteTs) {
+          lastRemoteTs = res.stateTs;
+          prevSc = res.state.sceneId || prevSc;
+          applyRemoteState(res.state, !isControllerNow);
         }
       }
 
