@@ -244,8 +244,10 @@
     return null;
   }
 
+  var myUid = 'u_' + Math.random().toString(36).slice(2, 9);
   var isApplyingRemoteCam = false;
   var camDirtyByUser = false;
+  var sceneLockUntil = 0;
 
   function startSmoothCameraLoop() {
     var lastFrameTs = performance.now();
@@ -267,8 +269,8 @@
           var dPitch = targetCam.pitch - curP;
           var dFov = targetCam.fov - curF;
 
-          if (Math.abs(dYaw) > 0.0001 || Math.abs(dPitch) > 0.0001 || Math.abs(dFov) > 0.0001) {
-            var ease = 1 - Math.exp(-3.8 * dt);
+          if (Math.abs(dYaw) > 0.0003 || Math.abs(dPitch) > 0.0003 || Math.abs(dFov) > 0.0003) {
+            var ease = 1 - Math.exp(-4.5 * dt);
             isApplyingRemoteCam = true;
             v.setParameters({
               yaw: curY + dYaw * ease,
@@ -278,6 +280,8 @@
             window.viewer._dirty = true;
             if (typeof window.viewer.emit === 'function') window.viewer.emit('viewChange');
             isApplyingRemoteCam = false;
+          } else {
+            targetCam = null;
           }
         }
       }
@@ -317,22 +321,24 @@
     if (!st) return;
     var curSc = getActiveSceneIdNow();
     var targetViewObj = (typeof st.yaw === 'number') ? { yaw: st.yaw, pitch: st.pitch, fov: st.fov || 1.3 } : null;
+    var isSceneLocked = Date.now() < sceneLockUntil;
 
-    if (st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
+    if (!isSceneLocked && st.sceneId && st.sceneId !== curSc && typeof window.editorSwitchToScene === 'function') {
+      isApplyingRemoteCam = true;
       window.editorSwitchToScene(st.sceneId, targetViewObj);
-      curSmoothCam = targetViewObj ? Object.assign({}, targetViewObj) : null;
+      isApplyingRemoteCam = false;
+      targetCam = null;
     }
 
     if (typeof st.repair === 'boolean') {
       setRepairSwitchSilently(st.repair);
-      if (targetViewObj) curSmoothCam = Object.assign({}, targetViewObj);
     }
 
     if (typeof st.mapOpen === 'boolean') {
       setMinimapOpenSilently(st.mapOpen);
     }
 
-    if (targetViewObj && !localUserInteracting) {
+    if (targetViewObj && !localUserInteracting && !isSceneLocked) {
       targetCam = targetViewObj;
     }
 
@@ -513,18 +519,22 @@
       var hasChat = pendingChatCount > 0;
       pendingChatCount = 0;
 
+      if (curSt.sceneId && curSt.sceneId !== prevSc && !isApplyingRemoteCam) {
+        sceneLockUntil = Date.now() + 1500;
+        targetCam = null;
+        curSt.sceneChanged = true;
+        prevSc = curSt.sceneId;
+      }
+
       var sig = makeSignature(curSt);
       var payload = { action: 'sync', code: code };
-      var needPush = (sig !== lastLocalSig) || camDirtyByUser || hasChat;
+      var needPush = (sig !== lastLocalSig) || camDirtyByUser || hasChat || Boolean(curSt.sceneChanged);
       camDirtyByUser = false;
 
       if (needPush) {
         lastLocalSig = sig;
         curSt.stateTs = Date.now();
-        if (curSt.sceneId && curSt.sceneId !== prevSc) {
-          curSt.sceneChanged = true;
-          prevSc = curSt.sceneId;
-        }
+        curSt.uid = myUid;
         payload.state = curSt;
         lastRemoteTs = curSt.stateTs;
       }
@@ -544,8 +554,12 @@
 
       if (res.stateTs && res.stateTs > lastRemoteTs && res.state) {
         lastRemoteTs = res.stateTs;
-        prevSc = res.state.sceneId || prevSc;
-        applyRemoteState(res.state);
+        if (res.state.uid !== myUid) {
+          if (Date.now() >= sceneLockUntil && res.state.sceneId) {
+            prevSc = res.state.sceneId;
+          }
+          applyRemoteState(res.state);
+        }
       }
 
       if (active) setTimeout(syncLoop, 85);
