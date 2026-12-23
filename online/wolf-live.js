@@ -38,16 +38,23 @@
     '.wl-proj-list{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px;}',
     '.wl-proj-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1a2026;border:1px solid #2c353f;padding:10px 12px;border-radius:8px;font-size:13px;}',
     '.wl-proj-btn{padding:6px 11px;border:none;border-radius:6px;background:#16a34a;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}',
-    '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.55);font-family:system-ui,sans-serif;}',
-    '.mobile .wl-bar{top:62px;left:68px;transform:none;padding:4px 10px;font-size:11.5px;gap:6px;max-width:calc(100vw - 125px);}',
-    '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;}',
-    '.mobile .wl-bar button{padding:3px 8px;font-size:11px;}',
+    '.wl-bar{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:38;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.92);border:1px solid rgba(56,189,248,.55);border-radius:999px;padding:5px 12px;color:#fff;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-family:system-ui,sans-serif;}',
+    '.mobile .wl-bar{top:62px;left:auto;right:10px;transform:none;padding:4px 9px;font-size:11px;gap:5px;max-width:calc(100vw - 115px);}',
+    '.wl-bar button{padding:4px 10px;border:none;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:4px;}',
+    '.mobile .wl-bar button{padding:3px 7px;font-size:10.5px;}',
+    '.wl-side-dock{position:fixed;top:116px;left:16px;z-index:38;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-family:system-ui,sans-serif;}',
+    '.mobile .wl-side-dock{top:112px;left:10px;gap:7px;}',
+    '.wl-dock-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid rgba(148,163,184,.35);color:#fff;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);backdrop-filter:blur(6px);transition:all .2s ease;}',
+    '.wl-dock-btn:hover{background:rgba(30,41,59,.95);border-color:#38bdf8;}',
+    '.wl-ctrl-icon-btn{width:38px;height:38px;padding:0;border-radius:50%;cursor:default;}',
+    '.wl-ctrl-icon-btn.is-allowed{border-color:#22c55e;background:rgba(20,83,45,.88);color:#86efac;box-shadow:0 0 14px rgba(34,197,94,.35);}',
+    '.wl-ctrl-icon-btn.is-locked{border-color:rgba(248,113,113,.5);background:rgba(15,23,42,.85);color:#cbd5e1;}',
     '.wl-badge{position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;border-radius:999px;text-align:center;padding:0 4px;display:none;}',
-    '.wl-chat-box{position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:99985;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
-    '.mobile .wl-chat-box{top:102px;}',
+    '.wl-chat-box{position:fixed;top:160px;left:16px;width:min(340px,calc(100vw - 32px));background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:39;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
+    '.mobile .wl-chat-box{top:156px;left:10px;width:min(330px,calc(100vw - 20px));}',
     '.wl-chat-box.is-open{display:flex;}',
     '.wl-chat-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e293b;border-bottom:1px solid #334155;font-size:12.5px;font-weight:600;}',
-    '.wl-chat-msgs{max-height:220px;min-height:110px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}',
+    '.wl-chat-msgs{max-height:210px;min-height:105px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;}',
     '.wl-msg{max-width:82%;padding:7px 10px;border-radius:10px;line-height:1.35;word-break:break-word;}',
     '.wl-msg.mine{align-self:flex-end;background:#0284c7;color:#fff;border-bottom-right-radius:3px;}',
     '.wl-msg.theirs{align-self:flex-start;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-bottom-left-radius:3px;}',
@@ -55,7 +62,7 @@
     '.wl-chat-form{display:flex;gap:6px;padding:8px;border-top:1px solid #334155;background:#0f172a;}',
     '.wl-chat-inp{flex:1;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12.5px;outline:none;user-select:text!important;}',
     '.wl-chat-send{padding:7px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:600;cursor:pointer;}',
-    '.wl-lock-shield{position:fixed;inset:0;z-index:99970;background:transparent;touch-action:none;cursor:not-allowed;display:none;}',
+    '.wl-lock-shield{position:fixed;inset:0;z-index:35;background:transparent;touch-action:none;cursor:not-allowed;display:none;}',
     '.wl-lock-shield.is-active{display:block;}'
   ].join('\n');
   document.head.appendChild(style);
@@ -393,29 +400,33 @@
     });
     document.body.appendChild(lockShield);
 
-    var chatBtnHtml = '<button type="button" id="wlChatToggleBtn" style="background:#334155;color:#fff;">💬 Чат<span id="wlChatBadge" class="wl-badge">0</span></button>';
+    var sideDock = document.createElement('div');
+    sideDock.className = 'wl-side-dock';
+    var dockHtml = '<button type="button" id="wlChatToggleBtn" class="wl-dock-btn">💬 Чат<span id="wlChatBadge" class="wl-badge">0</span></button>';
+    if (!isHost) {
+      dockHtml += '<div id="wlGuestCtrlBadge" class="wl-dock-btn wl-ctrl-icon-btn is-locked" title="Управление у менеджера"></div>';
+    }
+    sideDock.innerHTML = dockHtml;
+    document.body.appendChild(sideDock);
+
     if (isHost) {
       bar.innerHTML =
-        '<span id="wlStatusLabel">🟢 Эфир · Код: <b>' + code + '</b></span>' +
-        '<button type="button" id="wlControlBtn" style="background:#f59e0b;color:#111;">🎮 Передать управление</button>' +
-        '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка клиенту</button>' +
-        chatBtnHtml;
-    } else {
-      bar.innerHTML =
-        '<span id="wlStatusLabel">👀 Показ ведёт менеджер</span>' +
-        chatBtnHtml;
+        '<span id="wlStatusLabel">🟡 Ожидание клиента · Код: <b>' + code + '</b></span>' +
+        '<button type="button" id="wlControlBtn" style="background:#f59e0b;color:#111;">⇄ Передать</button>' +
+        '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка</button>';
+      document.body.appendChild(bar);
     }
+
     var stopOnExit = function () {
       if (isHost) {
         try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
       }
       if (navigator.sendBeacon) {
-        navigator.sendBeacon(API_URL, JSON.stringify({ action: 'stop', code: code }));
+        navigator.sendBeacon(API_URL, JSON.stringify({ action: 'stop', code: code, role: isHost ? 'host' : 'guest' }));
       }
     };
     window.addEventListener('pagehide', stopOnExit);
     window.addEventListener('beforeunload', stopOnExit);
-    document.body.appendChild(bar);
 
     var chatBox = document.createElement('div');
     chatBox.className = 'wl-chat-box';
@@ -522,7 +533,25 @@
     bindBidirectionalControls();
     startSmoothCameraLoop();
 
+    var ICON_CTRL_ALLOWED = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-6.5 1.5L11 20z"/></svg>';
+    var ICON_CTRL_LOCKED = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-6.5 1.5L11 20z"/><line x1="3" y1="3" x2="21" y2="21" stroke="#f87171" stroke-width="2.2"/></svg>';
+
     var pendingControlSwitch = false;
+    var lastGuestStatus = 'waiting'; // 'waiting' | 'online' | 'offline' | 'net_error'
+
+    function renderHostStatusLine() {
+      if (!isHost) return;
+      var statusEl = document.getElementById('wlStatusLabel');
+      if (!statusEl) return;
+      if (lastGuestStatus === 'net_error') {
+        statusEl.innerHTML = '⚠️ Сбой сети · Код: <b>' + code + '</b>';
+        return;
+      }
+      var dotText = '🟡 Ожидание клиента';
+      if (lastGuestStatus === 'online') dotText = '🟢 Клиент в эфире';
+      else if (lastGuestStatus === 'offline') dotText = '🔴 Клиент отключился';
+      statusEl.innerHTML = dotText + ' · <b>' + code + '</b>';
+    }
 
     function updateControlUI(ctrl) {
       activeController = (ctrl === 'guest') ? 'guest' : 'host';
@@ -535,29 +564,34 @@
         camDirtyByUser = true;
       }
 
-      var statusEl = document.getElementById('wlStatusLabel');
-      var ctrlBtn = document.getElementById('wlControlBtn');
       if (isHost) {
-        if (activeController === 'host') {
-          if (statusEl) statusEl.innerHTML = '🟢 Вы ведёте · Код: <b>' + code + '</b>';
-          if (ctrlBtn) {
-            ctrlBtn.textContent = '🎮 Передать управление';
+        renderHostStatusLine();
+        var ctrlBtn = document.getElementById('wlControlBtn');
+        if (ctrlBtn) {
+          if (activeController === 'host') {
+            ctrlBtn.textContent = '⇄ Передать';
             ctrlBtn.style.background = '#f59e0b';
             ctrlBtn.style.color = '#111';
-          }
-        } else {
-          if (statusEl) statusEl.innerHTML = '👀 Управляет клиент · Код: <b>' + code + '</b>';
-          if (ctrlBtn) {
-            ctrlBtn.textContent = '👑 Вернуть управление';
+          } else {
+            ctrlBtn.textContent = '⇄ Забрать';
             ctrlBtn.style.background = '#16a34a';
             ctrlBtn.style.color = '#fff';
           }
         }
       } else {
-        if (statusEl) {
-          statusEl.innerHTML = (activeController === 'guest')
-            ? '🎮 Вы управляете показом'
-            : '👀 Показ ведёт менеджер';
+        var guestBadge = document.getElementById('wlGuestCtrlBadge');
+        if (guestBadge) {
+          if (activeController === 'guest') {
+            guestBadge.classList.remove('is-locked');
+            guestBadge.classList.add('is-allowed');
+            guestBadge.innerHTML = ICON_CTRL_ALLOWED;
+            guestBadge.title = 'Управление передано вам';
+          } else {
+            guestBadge.classList.remove('is-allowed');
+            guestBadge.classList.add('is-locked');
+            guestBadge.innerHTML = ICON_CTRL_LOCKED;
+            guestBadge.title = 'Показ ведёт менеджер';
+          }
         }
       }
     }
@@ -575,15 +609,33 @@
 
     updateControlUI('host');
 
+    function cleanupLiveSession(cleanUrl) {
+      window.WOLF_LIVE_ACTIVE = false;
+      active = false;
+      if (bgWorker) { try { bgWorker.terminate(); } catch (e) {} }
+      if (bar && bar.parentNode) bar.remove();
+      if (sideDock && sideDock.parentNode) sideDock.remove();
+      if (chatBox && chatBox.parentNode) chatBox.remove();
+      if (lockShield && lockShield.parentNode) lockShield.remove();
+      if (cleanUrl) {
+        params.delete('online');
+        try { window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '')); } catch (e) {}
+      }
+    }
+
     var prevSc = getActiveSceneIdNow();
     var active = true;
+    var inFlight = false;
+    var failStreak = 0;
 
     async function syncLoop() {
-      if (!active) return;
+      if (!active || inFlight) return;
+      inFlight = true;
+
       var hasChat = pendingChatCount > 0;
       pendingChatCount = 0;
 
-      var payload = { action: 'sync', code: code };
+      var payload = { action: 'sync', code: code, role: isHost ? 'host' : 'guest' };
 
       if (isControllerNow) {
         var curSt = capturePlayerState();
@@ -620,17 +672,44 @@
       }
 
       var res = await apiCall(payload);
-      if (!res || !res.active) {
-        window.WOLF_LIVE_ACTIVE = false;
-        active = false;
-        bar.remove();
-        chatBox.remove();
-        lockShield.remove();
-        if (!isHost) {
-          params.delete('online');
-          try { window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '')); } catch (e) {}
+      inFlight = false;
+      if (!active) return;
+
+      // Сетевая ошибка (пропал интернет или сбой запроса)
+      if (!res || typeof res.active === 'undefined') {
+        failStreak++;
+        if (isHost) {
+          if (failStreak >= 3 && lastGuestStatus !== 'net_error') {
+            lastGuestStatus = 'net_error';
+            renderHostStatusLine();
+          }
+        } else if (failStreak >= 15) {
+          // У клиента полностью отвалился интернет — тихо переводим в обычный тур без ?online=
+          cleanupLiveSession(true);
         }
         return;
+      }
+
+      failStreak = 0;
+
+      // Менеджер закрыл вкладку эфира -> сервер вернул active: false
+      if (!res.active) {
+        if (isHost) {
+          // У менеджера эфир никогда не закрывается сам — пересоздаём комнату с тем же кодом при сбое
+          try { sessionStorage.removeItem(HOST_ROOM_KEY); } catch (e) {}
+          cleanupLiveSession(false);
+        } else {
+          cleanupLiveSession(true);
+        }
+        return;
+      }
+
+      if (isHost) {
+        var nextGuestStatus = res.guestOnline ? 'online' : (res.guestEverJoined ? 'offline' : 'waiting');
+        if (nextGuestStatus !== lastGuestStatus) {
+          lastGuestStatus = nextGuestStatus;
+          renderHostStatusLine();
+        }
       }
 
       if (res.state) {
@@ -643,9 +722,21 @@
           applyRemoteState(res.state, !isControllerNow);
         }
       }
-
-      if (active) setTimeout(syncLoop, 85);
     }
+
+    // Фоновый Web Worker таймер (не тормозится браузером при переключении на другую вкладку)
+    var bgWorker = null;
+    try {
+      var blob = new Blob(['setInterval(function(){postMessage(1);}, 90);'], { type: 'application/javascript' });
+      bgWorker = new Worker(URL.createObjectURL(blob));
+      bgWorker.onmessage = function () { if (active) syncLoop(); };
+    } catch (e) {
+      setInterval(function () { if (active) syncLoop(); }, 90);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && active) syncLoop();
+    });
 
     syncLoop();
   }
