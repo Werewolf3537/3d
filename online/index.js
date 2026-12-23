@@ -696,10 +696,11 @@
   }
   hideSceneList();
 
-  // Стартовая подсказка управления туром
+  // Стартовая подсказка управления туром (не показываем во время онлайн-показа)
   var startControlsHint = document.getElementById('start-controls-hint');
   var startControlsOkBtn = document.getElementById('start-controls-ok-btn');
-  if (startControlsHint && ENABLE_START_HINT) {
+  var isOnlineModeUrl = /[?&](online|host)=/.test(window.location.search);
+  if (startControlsHint && ENABLE_START_HINT && !isOnlineModeUrl) {
     var dismissStartHint = function(e) {
       if (e) e.stopPropagation();
       startControlsHint.classList.remove('is-visible');
