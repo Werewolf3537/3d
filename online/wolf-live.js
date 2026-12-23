@@ -44,11 +44,14 @@
     '.mobile .wl-bar button{padding:3px 7px;font-size:10.5px;}',
     '.wl-side-dock{position:fixed;top:116px;left:16px;z-index:38;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-family:system-ui,sans-serif;}',
     '.mobile .wl-side-dock{top:112px;left:10px;gap:7px;}',
-    '.wl-dock-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid rgba(148,163,184,.35);color:#fff;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);backdrop-filter:blur(6px);transition:all .2s ease;}',
+    '.wl-dock-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border-radius:50%;background:rgba(15,23,42,.88);border:1px solid rgba(148,163,184,.35);color:#fff;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);backdrop-filter:blur(6px);transition:all .2s ease;}',
     '.wl-dock-btn:hover{background:rgba(30,41,59,.95);border-color:#38bdf8;}',
-    '.wl-ctrl-icon-btn{width:38px;height:38px;padding:0;border-radius:50%;cursor:default;}',
+    '.wl-ctrl-icon-btn{cursor:default;}',
     '.wl-ctrl-icon-btn.is-allowed{border-color:#22c55e;background:rgba(20,83,45,.88);color:#86efac;box-shadow:0 0 14px rgba(34,197,94,.35);}',
     '.wl-ctrl-icon-btn.is-locked{border-color:rgba(248,113,113,.5);background:rgba(15,23,42,.85);color:#cbd5e1;}',
+    '.wl-status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#eab308;box-shadow:0 0 8px rgba(234,179,8,.7);flex-shrink:0;}',
+    '.wl-status-dot.is-online{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8);}',
+    '.wl-status-dot.is-offline{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.8);}',
     '.wl-badge{position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;border-radius:999px;text-align:center;padding:0 4px;display:none;}',
     '.wl-chat-box{position:fixed;top:160px;left:16px;width:min(340px,calc(100vw - 32px));background:rgba(15,23,42,.96);border:1px solid #334155;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.65);z-index:39;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;}',
     '.mobile .wl-chat-box{top:156px;left:10px;width:min(330px,calc(100vw - 20px));}',
@@ -400,18 +403,22 @@
     });
     document.body.appendChild(lockShield);
 
+    var ICON_CHAT_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    var ICON_RESYNC_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+
     var sideDock = document.createElement('div');
     sideDock.className = 'wl-side-dock';
-    var dockHtml = '<button type="button" id="wlChatToggleBtn" class="wl-dock-btn">💬 Чат<span id="wlChatBadge" class="wl-badge">0</span></button>';
+    var dockHtml = '<button type="button" id="wlChatToggleBtn" class="wl-dock-btn" title="Чат">' + ICON_CHAT_SVG + '<span id="wlChatBadge" class="wl-badge">0</span></button>';
     if (!isHost) {
       dockHtml += '<div id="wlGuestCtrlBadge" class="wl-dock-btn wl-ctrl-icon-btn is-locked" title="Управление у менеджера"></div>';
+      dockHtml += '<button type="button" id="wlGuestResyncBtn" class="wl-dock-btn" title="Синхронизировать экран с менеджером">' + ICON_RESYNC_SVG + '</button>';
     }
     sideDock.innerHTML = dockHtml;
     document.body.appendChild(sideDock);
 
     if (isHost) {
       bar.innerHTML =
-        '<span id="wlStatusLabel">🟡 Ожидание клиента · Код: <b>' + code + '</b></span>' +
+        '<span id="wlStatusLabel" title="Ожидание подключения клиента" style="display:inline-flex;align-items:center;gap:6px;"><span id="wlStatusDot" class="wl-status-dot"></span><b>' + code + '</b></span>' +
         '<button type="button" id="wlControlBtn" style="background:#f59e0b;color:#111;">⇄ Передать</button>' +
         '<button type="button" id="wlCopyLinkBtn" style="background:#007bff;color:#fff;">📋 Ссылка</button>';
       document.body.appendChild(bar);
@@ -538,19 +545,49 @@
 
     var pendingControlSwitch = false;
     var lastGuestStatus = 'waiting'; // 'waiting' | 'online' | 'offline' | 'net_error'
+    var lastGuestErrorText = '';
+    var pendingGuestError = '';
+
+    if (!isHost) {
+      window.addEventListener('error', function (ev) {
+        pendingGuestError = (ev && ev.message) ? String(ev.message) : 'Ошибка скрипта у клиента';
+      });
+      var resyncBtn = document.getElementById('wlGuestResyncBtn');
+      if (resyncBtn) {
+        resyncBtn.onclick = function () {
+          lastRemoteTs = 0;
+          targetCam = null;
+          syncLoop();
+        };
+      }
+    }
 
     function renderHostStatusLine() {
       if (!isHost) return;
       var statusEl = document.getElementById('wlStatusLabel');
-      if (!statusEl) return;
+      var dotEl = document.getElementById('wlStatusDot');
+      if (!statusEl || !dotEl) return;
+
+      dotEl.classList.remove('is-online', 'is-offline');
       if (lastGuestStatus === 'net_error') {
-        statusEl.innerHTML = '⚠️ Сбой сети · Код: <b>' + code + '</b>';
+        dotEl.classList.add('is-offline');
+        statusEl.title = 'Сбой интернета у менеджера — переподключение...';
         return;
       }
-      var dotText = '🟡 Ожидание клиента';
-      if (lastGuestStatus === 'online') dotText = '🟢 Клиент в эфире';
-      else if (lastGuestStatus === 'offline') dotText = '🔴 Клиент отключился';
-      statusEl.innerHTML = dotText + ' · <b>' + code + '</b>';
+      if (lastGuestErrorText) {
+        dotEl.classList.add('is-offline');
+        statusEl.title = 'У клиента возникла ошибка (' + lastGuestErrorText + ') — попросите его нажать ↻';
+        return;
+      }
+      if (lastGuestStatus === 'online') {
+        dotEl.classList.add('is-online');
+        statusEl.title = 'Клиент в эфире';
+      } else if (lastGuestStatus === 'offline') {
+        dotEl.classList.add('is-offline');
+        statusEl.title = 'Клиент отключился или завис (попросите нажать ↻ или открыть ссылку заново)';
+      } else {
+        statusEl.title = 'Ожидание подключения клиента';
+      }
     }
 
     function updateControlUI(ctrl) {
@@ -636,6 +673,14 @@
       pendingChatCount = 0;
 
       var payload = { action: 'sync', code: code, role: isHost ? 'host' : 'guest' };
+      if (!isHost) {
+        if (pendingGuestError) {
+          payload.guestError = pendingGuestError;
+          pendingGuestError = '';
+        } else {
+          payload.guestOk = true;
+        }
+      }
 
       if (isControllerNow) {
         var curSt = capturePlayerState();
@@ -706,8 +751,10 @@
 
       if (isHost) {
         var nextGuestStatus = res.guestOnline ? 'online' : (res.guestEverJoined ? 'offline' : 'waiting');
-        if (nextGuestStatus !== lastGuestStatus) {
+        var nextGuestErr = res.guestError || '';
+        if (nextGuestStatus !== lastGuestStatus || nextGuestErr !== lastGuestErrorText) {
           lastGuestStatus = nextGuestStatus;
+          lastGuestErrorText = nextGuestErr;
           renderHostStatusLine();
         }
       }

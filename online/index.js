@@ -1300,7 +1300,7 @@
     syncInterfaceStyle();
 
     if (finishToggleInput) {
-      if (hintBox && !ENABLE_SWITCH_HINT) {
+      if (hintBox && (!ENABLE_SWITCH_HINT || isOnlineModeUrl)) {
         hintBox.style.display = 'none';
       } else if (hintBox && !finishToggleInput.checked) {
         requestAnimationFrame(function() {
@@ -1373,7 +1373,7 @@
     var isUiPreview = window.location.search.indexOf('uiPreview=1') !== -1;
     var isMobileDevice = document.body.classList.contains('mobile');
     var shouldOpenMap = isUiPreview || (ENABLE_MINIMAP && (isMobileDevice ? MINIMAP_OPEN_MOBILE : MINIMAP_OPEN_DESKTOP));
-    if (shouldOpenMap || !ENABLE_MINIMAP_HINT) {
+    if (shouldOpenMap || !ENABLE_MINIMAP_HINT || isOnlineModeUrl) {
       if (shouldOpenMap) {
         mapOpenBtn.classList.add('hidden-state');
         mapWrapper.classList.add('active-state');
