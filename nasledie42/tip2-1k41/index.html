@@ -95,6 +95,51 @@
     </button>
   </div>
 
+  <!-- Модуль интерактивного квеста / розыгрыша -->
+  <div id="quest-hud-bar" class="quest-hud is-hidden" aria-live="polite">
+    <img id="quest-hud-icon" src="img/hot_key.png" alt="">
+    <span id="quest-hud-label"> 0 из 3</span>
+  </div>
+
+  <div id="quest-intro-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-intro-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <img id="quest-intro-img" src="img/hot_key.png" class="quest-card-hero-icon" alt="">
+      <div class="quest-card-title" id="quest-intro-title">Найдите 3 ключа и заберите подарок!</div>
+      <div class="quest-card-desc" id="quest-intro-desc">Осмотрите комнаты квартиры, найдите спрятанные ключи и получите гарантированный бонус от застройщика.</div>
+      <button type="button" id="quest-start-btn" class="quest-primary-btn">Начать поиск</button>
+    </div>
+  </div>
+
+  <div id="quest-found-toast" class="quest-found-toast is-hidden" aria-live="polite">
+    <img id="quest-found-img" src="img/hot_key.png" alt="">
+    <div class="quest-toast-body">
+      <div class="quest-toast-title" id="quest-found-title">Ключ найден!</div>
+      <div class="quest-toast-desc" id="quest-found-desc"></div>
+    </div>
+  </div>
+
+  <div id="quest-win-modal" class="quest-backdrop is-hidden" aria-hidden="true">
+    <div class="quest-card">
+      <button type="button" id="quest-win-close" class="quest-close-btn" aria-label="Закрыть">&times;</button>
+      <div class="quest-badge">🎉 Поздравляем!</div>
+      <div class="quest-card-title" id="quest-win-title">Все ключи найдены!</div>
+      <div class="quest-prize-box">
+        <div class="quest-prize-label">Ваш персональный подарок:</div>
+        <div class="quest-prize-value" id="quest-win-prize">Скидка 50 000 ₽</div>
+        <div class="quest-promo-code is-hidden" id="quest-win-code-wrap">Код фиксации: <b id="quest-win-code">MAYAK-0000</b></div>
+      </div>
+      <div class="quest-card-desc" id="quest-win-desc">Оставьте контакты, чтобы менеджер закрепил подарок за вашим номером телефона:</div>
+      <form id="quest-lead-form" class="quest-form">
+        <input type="text" id="quest-lead-name" class="quest-input" placeholder="Ваше имя" required>
+        <input type="tel" id="quest-lead-phone" class="quest-input" placeholder="89991234567" required>
+        <button type="submit" id="quest-lead-submit" class="quest-primary-btn">Зафиксировать подарок</button>
+        <div style="font-size:11px;line-height:1.35;color:rgba(255,255,255,0.55);margin-top:4px;">Заполняя персональные данные, вы соглашаетесь на передачу контактов исключительно застройщику данного ЖК для фиксации бонуса. Данные третьим лицам не передаются.</div>
+      </form>
+      <div id="quest-lead-status" class="quest-status is-hidden"></div>
+    </div>
+  </div>
+
   <!-- Выезжающее меню выбора других квартир -->
   <div id="sceneList">
     <!-- WOLFTOUR_MENU_ALL: [{"title":"1к. квартира - 41м²","url":"https://3d.wolf-studio.ru/nasledie42/tip2-1k41/"},{"title":"2-евро квартира - 56м²","url":"https://3d.wolf-studio.ru/nasledie42/tip2-2e56/"},{"title":"2к. квартира - 60м²","url":"https://3d.wolf-studio.ru/nasledie42/tip2-2k60/"}] -->
@@ -120,11 +165,11 @@
   </a>
 
   <!-- Логотип застройщика и текстовый баннер -->
-  <a href="https://3d.wolf-studio.ru/nasledie42/tours/" target="_blank" rel="noopener noreferrer" class="custom-zhk-top-round">
-    <img src="img/logo_zhk.png" alt="3d-тур ЖК Наследие" class="zhk-round-img">
+  <a href="https://www.nasledie42.ru/#dp/chess?&amp;house_id=6639" target="_blank" rel="noopener noreferrer" class="custom-zhk-top-round">
+    <img src="img/logo_zhk.png" alt="ЖК Наследие" class="zhk-round-img">
   </a>
   <div class="custom-dynamic-image-container">
-    <img src="img/text_zhk.png" class="dynamic-responsive-img" alt="3d-тур ЖК Наследие">
+    <img src="img/text_zhk.png" class="dynamic-responsive-img" alt="ЖК Наследие">
   </div>
 
   <!-- Кнопка гироскопа (управляется через ENABLE_GYROSCOPE на мобильных) -->
@@ -212,7 +257,7 @@
     <div id="mini-map-floors" class="map-floors-bar is-hidden"></div>
     <div id="mini-map-viewport" class="map-viewport">
       <div id="mini-map-inner" class="map-inner">
-        <img src="img/plan.jpg" id="mini-map-img" alt="Планировка 3d-тур Наследие Кемерово 1-комнатная 41м²" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
+        <img src="img/plan.jpg" id="mini-map-img" alt="Планировка Наследие Кемерово 1-комнатная 41м²" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
         <div id="mini-map-points"></div>
         <div id="mini-map-dot"></div>
       </div>
@@ -238,6 +283,7 @@
 
   <!-- Скрипты -->
   <script src="app.min.js"></script>
+  <script src="wolf-live.js"></script>
   <!-- Yandex.Metrika counter (оптимизировано для WolfTour Engine) -->
   <script type="text/javascript">
     window.addEventListener('load', function() {
@@ -247,9 +293,9 @@
             m[i].l=1*new Date();
             for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
             k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=115129982', 'ym');
+        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114723097', 'ym');
 
-        ym(115129982, 'init', {
+        ym(114723097, 'init', {
           ssr: true,
           clickmap: false,
           referrer: document.referrer,
@@ -261,7 +307,7 @@
       }, 2500);
     });
   </script>
-  <noscript><div><img src="https://mc.yandex.ru/watch/115129982" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <noscript><div><img src="https://mc.yandex.ru/watch/114723097" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
   <!-- /Yandex.Metrika counter -->
 
 </body>
