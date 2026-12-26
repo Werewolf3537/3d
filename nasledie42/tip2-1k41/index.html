@@ -28,7 +28,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1798270814">
   <link rel="icon" type="image/png" href="../favicon.png">
 </head>
 
@@ -166,10 +166,10 @@
 
   <!-- Логотип застройщика и текстовый баннер -->
   <a href="https://www.nasledie42.ru/#dp/chess?&amp;house_id=6639" target="_blank" rel="noopener noreferrer" class="custom-zhk-top-round">
-    <img src="img/logo_zhk.png" alt="ЖК Наследие" class="zhk-round-img">
+    <img src="img/logo_zhk.png?v=1798270814" alt="ЖК Наследие" class="zhk-round-img">
   </a>
   <div class="custom-dynamic-image-container">
-    <img src="img/text_zhk.png" class="dynamic-responsive-img" alt="ЖК Наследие">
+    <img src="img/text_zhk.png?v=1798270814" class="dynamic-responsive-img" alt="ЖК Наследие">
   </div>
 
   <!-- Кнопка гироскопа (управляется через ENABLE_GYROSCOPE на мобильных) -->
@@ -257,7 +257,7 @@
     <div id="mini-map-floors" class="map-floors-bar is-hidden"></div>
     <div id="mini-map-viewport" class="map-viewport">
       <div id="mini-map-inner" class="map-inner">
-        <img src="img/plan.jpg" id="mini-map-img" alt="Планировка Наследие Кемерово 1-комнатная 41м²" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
+        <img src="img/plan.jpg?v=1798270814" id="mini-map-img" alt="Планировка Наследие Кемерово 1-комнатная 41м²" onerror="if(!this.dataset.f){this.dataset.f='png';this.src='img/plan.png';}else if(this.dataset.f==='png'){this.dataset.f='webp';this.src='img/plan.webp';}">
         <div id="mini-map-points"></div>
         <div id="mini-map-dot"></div>
       </div>
@@ -282,8 +282,10 @@
   </div>
 
   <!-- Скрипты -->
-  <script src="app.min.js"></script>
-  <script src="wolf-live.js"></script>
+  <script src="vendor/wolftour.js"></script>
+  <script src="data.js?v=1798270814"></script>
+  <script src="index.js?v=1798270814"></script>
+  <script src="wolf-live.js?v=1798270814"></script>
   <!-- Yandex.Metrika counter (оптимизировано для WolfTour Engine) -->
   <script type="text/javascript">
     window.addEventListener('load', function() {
