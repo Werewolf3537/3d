@@ -1561,6 +1561,7 @@
     }
     setDollhouseImage(getDhFloorBase(floorObj));
     renderDollhouseFloorPoints(activeDhFloorId);
+    if (typeof resetDhViewTransform === 'function') resetDhViewTransform();
   }
 
   function syncDollhouseRepairState() {
@@ -1569,12 +1570,80 @@
     setDollhouseImage(getDhFloorBase(floorObj));
   }
 
+  var dhPanX = 0, dhPanY = 0, dhUserZoom = 1;
+  var DH_MIN_ZOOM = 0.85; // Запас 15% по краям при отдалении
+  var DH_MAX_ZOOM = 3.75; // Увеличено на 25% (было 3.0)
+
+  function applyDhTransform() {
+    if (!dhViewport || !dhInner) return;
+    var baseW = dhInner.offsetWidth;
+    var baseH = dhInner.offsetHeight;
+    if (!baseW || !baseH) return;
+
+    dhUserZoom = Math.max(DH_MIN_ZOOM, Math.min(DH_MAX_ZOOM, dhUserZoom));
+    var scaledW = baseW * dhUserZoom;
+    var scaledH = baseH * dhUserZoom;
+
+    var vpW = dhViewport.clientWidth;
+    var vpH = dhViewport.clientHeight;
+    var padX = 16;
+    var padTop = 52;
+    var padBottom = 72;
+    var availW = Math.max(100, vpW - padX * 2);
+    var availH = Math.max(100, vpH - padTop - padBottom);
+
+    if (scaledW <= availW) {
+      dhPanX = padX + (availW - scaledW) * 0.5;
+    } else {
+      dhPanX = Math.max(vpW - padX - scaledW, Math.min(padX, dhPanX));
+    }
+
+    if (scaledH <= availH) {
+      dhPanY = padTop + (availH - scaledH) * 0.5;
+    } else {
+      dhPanY = Math.max(vpH - padBottom - scaledH, Math.min(padTop, dhPanY));
+    }
+
+    dhInner.style.transformOrigin = '0 0';
+    dhInner.style.transform = 'translate3d(' + dhPanX.toFixed(1) + 'px, ' + dhPanY.toFixed(1) + 'px, 0px) scale(' + dhUserZoom.toFixed(4) + ')';
+  }
+
+  function resetDhViewTransform() {
+    dhUserZoom = 1;
+    dhPanX = 0;
+    dhPanY = 0;
+    applyDhTransform();
+  }
+
+  function zoomDhAtPoint(targetZoom, clientX, clientY) {
+    if (!dhViewport || !dhInner) return;
+    var clampedZoom = Math.max(DH_MIN_ZOOM, Math.min(DH_MAX_ZOOM, targetZoom));
+    if (Math.abs(clampedZoom - dhUserZoom) < 0.0001) return;
+    var vpRect = dhViewport.getBoundingClientRect();
+    var localX = clientX - vpRect.left;
+    var localY = clientY - vpRect.top;
+    var imgX = (localX - dhPanX) / dhUserZoom;
+    var imgY = (localY - dhPanY) / dhUserZoom;
+    dhUserZoom = clampedZoom;
+    dhPanX = localX - imgX * dhUserZoom;
+    dhPanY = localY - imgY * dhUserZoom;
+    applyDhTransform();
+  }
+
   function closeDollhouse(originLeftPct, originTopPct) {
     if (!dhOverlay || dhOverlay.classList.contains('is-hidden')) return;
     clearTimeout(dhAnimTimer);
     if (dhInner) {
-      dhInner.style.transformOrigin = (originLeftPct || '50%') + ' ' + (originTopPct || '50%');
-      dhInner.classList.add('is-diving');
+      dhInner.classList.remove('is-interacting', 'is-panning');
+      var baseW = dhInner.offsetWidth || 1;
+      var baseH = dhInner.offsetHeight || 1;
+      var ox = (parseFloat(originLeftPct) || 50) / 100 * baseW;
+      var oy = (parseFloat(originTopPct) || 50) / 100 * baseH;
+      var diveScale = dhUserZoom * 2.3;
+      var diveX = dhPanX + ox * dhUserZoom - ox * diveScale;
+      var diveY = dhPanY + oy * dhUserZoom - oy * diveScale;
+      dhInner.style.transformOrigin = '0 0';
+      dhInner.style.transform = 'translate3d(' + diveX.toFixed(1) + 'px, ' + diveY.toFixed(1) + 'px, 0px) scale(' + diveScale.toFixed(4) + ')';
     }
     dhOverlay.classList.add('is-fading-out');
     document.body.classList.remove('dollhouse-active');
@@ -1582,10 +1651,7 @@
     dhAnimTimer = setTimeout(function() {
       dhOverlay.classList.add('is-hidden');
       dhOverlay.classList.remove('is-fading-out');
-      if (dhInner) {
-        dhInner.classList.remove('is-diving');
-        dhInner.style.transformOrigin = '50% 50%';
-      }
+      resetDhViewTransform();
     }, 1100);
   }
 
@@ -1604,12 +1670,11 @@
     document.body.classList.add('dollhouse-active');
     if (dhOpenBtn) dhOpenBtn.classList.add('is-hidden');
 
+    dhOverlay.classList.remove('is-hidden');
     if (instant) {
-      dhOverlay.classList.remove('is-hidden', 'is-fading-out');
-      if (dhInner) {
-        dhInner.classList.remove('is-diving');
-        dhInner.style.transformOrigin = '50% 50%';
-      }
+      dhOverlay.classList.remove('is-fading-out');
+      if (dhInner) dhInner.classList.remove('is-interacting', 'is-panning');
+      resetDhViewTransform();
       return;
     }
 
@@ -1625,18 +1690,101 @@
       }
     }
 
+    dhUserZoom = 1;
+    applyDhTransform();
     if (dhInner) {
-      dhInner.style.transformOrigin = origL + ' ' + origT;
-      dhInner.classList.add('is-diving');
+      dhInner.classList.add('is-interacting');
+      var baseW = dhInner.offsetWidth || 1;
+      var baseH = dhInner.offsetHeight || 1;
+      var ox = (parseFloat(origL) || 50) / 100 * baseW;
+      var oy = (parseFloat(origT) || 50) / 100 * baseH;
+      var startScale = 2.3;
+      var startX = dhPanX + ox - ox * startScale;
+      var startY = dhPanY + oy - oy * startScale;
+      dhInner.style.transformOrigin = '0 0';
+      dhInner.style.transform = 'translate3d(' + startX.toFixed(1) + 'px, ' + startY.toFixed(1) + 'px, 0px) scale(' + startScale + ')';
     }
     dhOverlay.classList.add('is-fading-out');
-    dhOverlay.classList.remove('is-hidden');
     requestAnimationFrame(function() {
       requestAnimationFrame(function() {
+        if (dhInner) dhInner.classList.remove('is-interacting');
         dhOverlay.classList.remove('is-fading-out');
-        if (dhInner) dhInner.classList.remove('is-diving');
+        applyDhTransform();
       });
     });
+  }
+
+  if (dhImg) {
+    dhImg.addEventListener('load', applyDhTransform);
+  }
+
+  if (dhViewport && dhInner) {
+    var dhPointers = {};
+    var isPanningDh = false, dhStartX = 0, dhStartY = 0, pinchStartDist = 0, pinchStartZoom = 1;
+
+    dhViewport.addEventListener('wheel', function(e) {
+      if (!dhOverlay || dhOverlay.classList.contains('is-hidden')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dhInner.classList.add('is-interacting');
+      var factor = e.deltaY < 0 ? 1.15 : 0.87;
+      zoomDhAtPoint(dhUserZoom * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    dhViewport.addEventListener('pointerdown', function(e) {
+      if (e.target && (e.target.closest('.dh-room-point') || e.target.closest('.dollhouse-bottom-bar') || e.target.closest('.dh-floors-bar'))) return;
+      dhPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(dhPointers);
+      dhInner.classList.add('is-interacting');
+      if (ids.length === 2) {
+        isPanningDh = false;
+        var p1 = dhPointers[ids[0]], p2 = dhPointers[ids[1]];
+        pinchStartDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        pinchStartZoom = dhUserZoom;
+        dhInner.classList.add('is-panning');
+      } else if (ids.length === 1) {
+        isPanningDh = true;
+        dhStartX = e.clientX - dhPanX;
+        dhStartY = e.clientY - dhPanY;
+        dhInner.classList.add('is-panning');
+      }
+      try { dhViewport.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+
+    dhViewport.addEventListener('pointermove', function(e) {
+      if (!dhPointers[e.pointerId]) return;
+      dhPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(dhPointers);
+      if (ids.length === 2 && pinchStartDist > 0) {
+        var p1 = dhPointers[ids[0]], p2 = dhPointers[ids[1]];
+        var dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        var midX = (p1.x + p2.x) * 0.5;
+        var midY = (p1.y + p2.y) * 0.5;
+        zoomDhAtPoint(pinchStartZoom * (dist / pinchStartDist), midX, midY);
+      } else if (isPanningDh && ids.length === 1) {
+        dhPanX = e.clientX - dhStartX;
+        dhPanY = e.clientY - dhStartY;
+        applyDhTransform();
+      }
+    });
+
+    var endDhPointer = function(e) {
+      delete dhPointers[e.pointerId];
+      var ids = Object.keys(dhPointers);
+      if (ids.length < 2) pinchStartDist = 0;
+      if (ids.length === 0) {
+        isPanningDh = false;
+        dhInner.classList.remove('is-panning');
+      } else if (ids.length === 1) {
+        var rem = dhPointers[ids[0]];
+        isPanningDh = true;
+        dhStartX = rem.x - dhPanX;
+        dhStartY = rem.y - dhPanY;
+      }
+    };
+    dhViewport.addEventListener('pointerup', endDhPointer);
+    dhViewport.addEventListener('pointercancel', endDhPointer);
+    window.addEventListener('resize', applyDhTransform);
   }
 
   if (hasDollhouseFeature && dhPointsEl) {
@@ -1657,12 +1805,32 @@
       });
     }
 
+    var dhLabelsBtn = document.getElementById('dollhouse-labels-btn');
+    var dhLabelsHidden = false;
+    if (dhLabelsBtn && dhPointsEl) {
+      dhLabelsBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        dhLabelsHidden = !dhLabelsHidden;
+        dhPointsEl.classList.toggle('is-labels-hidden', dhLabelsHidden);
+        dhLabelsBtn.classList.toggle('is-hidden-mode', dhLabelsHidden);
+        dhLabelsBtn.textContent = dhLabelsHidden ? 'Показать названия' : 'Скрыть названия';
+      });
+    }
+
     var isCleanPreviewUrl = /[?&](uiPreview|mobileSim|questPreview|online|host)=/.test(window.location.search);
     if (START_WITH_DOLLHOUSE && !isCleanPreviewUrl) {
       if (startControlsHint) startControlsHint.classList.remove('is-visible');
       openDollhouse(true);
     }
   }
+  window._syncDollhousePannable = applyDhTransform;
+  window._openDollhouseForPreview = function() { if (hasDollhouseFeature) openDollhouse(true); };
+  window._closeDollhouseForPreview = function() {
+    if (!dhOverlay) return;
+    dhOverlay.classList.add('is-hidden');
+    document.body.classList.remove('dollhouse-active');
+    if (dhOpenBtn && hasDollhouseFeature) dhOpenBtn.classList.remove('is-hidden');
+  };
   window._syncDollhouseRepair = syncDollhouseRepairState;
 
   // Сворачивание и разворачивание мини-карты

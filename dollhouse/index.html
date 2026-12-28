@@ -249,7 +249,15 @@
         <div id="dollhouse-points"></div>
       </div>
     </div>
-    <button type="button" id="dollhouse-enter-btn" class="dollhouse-enter-btn">Войти в панораму 360° →</button>
+    <div class="dollhouse-bottom-bar">
+      <button type="button" id="dollhouse-enter-btn" class="dollhouse-back-btn" title="Вернуться в панораму 360°" aria-label="Вернуться в панораму 360°">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5"/>
+          <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+        </svg>
+      </button>
+      <button type="button" id="dollhouse-labels-btn" class="dollhouse-labels-btn">Скрыть названия</button>
+    </div>
   </div>
 
   <!-- Мини-карта планировки -->
