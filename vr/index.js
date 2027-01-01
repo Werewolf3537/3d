@@ -2096,11 +2096,10 @@
     for (var i = 0; i < scenes.length; i++) {
       if (scenes.at(i).scene === curRaw) { activeWrap = scenes.at(i); break; }
     }
-    var list = [];
+    var hotspotsList = [];
     if (activeWrap && activeWrap.data && Array.isArray(activeWrap.data.linkHotspots)) {
       activeWrap.data.linkHotspots.forEach(function(hp) {
-        list.push({
-          type: 'link',
+        hotspotsList.push({
           yaw: hp.yaw,
           pitch: hp.pitch,
           onSelect: function() {
@@ -2110,23 +2109,41 @@
         });
       });
     }
-    if (ENABLE_REPAIR_SWITCH && hasAnyRepairScenes) {
-      var curV = viewer.view();
-      list.push({
-        type: 'repair',
-        yaw: curV ? curV.yaw() : 0,
-        pitch: Math.PI * 0.42, // Кнопка «До / После» под ногами (в надире)
-        onSelect: function() {
-          isWhiteStyle = !isWhiteStyle;
-          if (finishToggleInput) finishToggleInput.checked = isWhiteStyle;
-          var nowRaw = viewer.scene();
-          for (var j = 0; j < scenes.length; j++) {
-            if (scenes.at(j).scene === nowRaw) { switchScene(scenes.at(j), true); break; }
-          }
+
+    var planPts = [];
+    if (ENABLE_MINIMAP && Array.isArray(data.scenes)) {
+      data.scenes.forEach(function(sc) {
+        if (sc.name && sc.name.endsWith('_REPAIR')) return;
+        if (sc.mapCoords && sc.mapCoords.left && sc.mapCoords.top) {
+          planPts.push({
+            id: sc.id,
+            leftPct: parseFloat(sc.mapCoords.left) || 50,
+            topPct: parseFloat(sc.mapCoords.top) || 50
+          });
         }
       });
     }
-    xrCtrl.setSprites(list);
+    var planSrcUrl = (mapImageEl && mapImageEl.getAttribute('src')) ? mapImageEl.getAttribute('src') : 'img/plan.jpg';
+
+    xrCtrl.configure({
+      hotspots: hotspotsList,
+      planPoints: planPts,
+      planUrl: planSrcUrl,
+      hasRepair: Boolean(ENABLE_REPAIR_SWITCH && hasAnyRepairScenes),
+      isRepair: Boolean(isWhiteStyle),
+      onToggleRepair: function() {
+        isWhiteStyle = !isWhiteStyle;
+        if (finishToggleInput) finishToggleInput.checked = isWhiteStyle;
+        var nowRaw = viewer.scene();
+        for (var j = 0; j < scenes.length; j++) {
+          if (scenes.at(j).scene === nowRaw) { switchScene(scenes.at(j), true); break; }
+        }
+      },
+      onSelectScene: function(targetId) {
+        var nextSc = findSceneById(targetId);
+        if (nextSc) switchScene(nextSc, KEEP_VIEW_ANGLE);
+      }
+    });
   };
 
   if (vrBtn && xrCtrl && WolfTour.WebXRController) {
