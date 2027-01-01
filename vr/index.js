@@ -2125,7 +2125,9 @@
         }
       });
     }
-    var planSrcUrl = (mapImageEl && mapImageEl.getAttribute('src')) ? mapImageEl.getAttribute('src') : 'img/plan.jpg';
+    var curFloorObj = floorsList.find(function(f) { return String(f.id) === String(activeFloorId); }) || floorsList.at(0);
+    var planBaseName = getFloorPlanBase(curFloorObj);
+    var planSrcUrl = resolvedPlanUrls[planBaseName] || ('img/' + planBaseName + '.jpg' + mediaVerTail);
     var activeIdNow = (activeWrap && activeWrap.data) ? activeWrap.data.id : '';
 
     xrCtrl.configure({

@@ -631,9 +631,22 @@
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !source._preFlipped);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const w = source.width || source.naturalWidth || 0;
+      const h = source.height || source.naturalHeight || 0;
+      const isPot = w > 0 && h > 0 && (w & (w - 1)) === 0 && (h & (h - 1)) === 0;
+      if (isPot) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      } else {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      }
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+      if (aniso) {
+        const maxAniso = Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4);
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      }
       gl.bindTexture(gl.TEXTURE_2D, null);
       return tex;
     }
@@ -1417,6 +1430,8 @@
       this._dwellMs = 1150;
       this._panelYaw = 0;
       this._vpMat = Mat4.create();
+      this._rayBuf = null;
+      this._whiteTex = null;
     }
 
     static async isSupported() {
@@ -1506,6 +1521,17 @@
         this._planCanvas.width = 768;
         this._planCanvas.height = 768;
         this._planTex = gl.createTexture();
+      }
+      if (!this._rayBuf) {
+        this._rayBuf = gl.createBuffer();
+      }
+      if (!this._whiteTex) {
+        const wtex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, wtex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(new Array(255, 255, 255, 255)));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        this._whiteTex = wtex;
       }
     }
 
@@ -1686,11 +1712,12 @@
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, 768, 176);
 
-      ctx.fillStyle = 'rgba(15, 20, 30, 0.90)';
+      // Компактная чёрная подложка 50% прозрачности со скруглёнными краями и белой окантовкой 1.5px
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.50)';
       ctx.beginPath();
-      ctx.roundRect(8, 10, 752, 156, 30);
+      ctx.roundRect(10, 14, 748, 148, 32);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -1700,18 +1727,18 @@
       const btnW = (768 - padX * 2 - gap * (btns.length - 1)) / btns.length;
       btns.forEach((b, idx) => {
         const bx = padX + idx * (btnW + gap);
-        const by = 28;
-        const bh = 120;
+        const by = 32;
+        const bh = 112;
         ctx.fillStyle = b.color;
         ctx.beginPath();
-        ctx.roundRect(bx, by, btnW, bh, 20);
+        ctx.roundRect(bx, by, btnW, bh, 22);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 2;
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 25px sans-serif';
+        ctx.font = '600 24px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(b.label, bx + btnW * 0.5, by + bh * 0.5);
@@ -1732,7 +1759,7 @@
         list.push({
           id: 'repair',
           label: this._isRepairNow ? 'БЕЗ РЕМОНТА' : 'С РЕМОНТОМ',
-          color: this._isRepairNow ? 'rgba(22, 163, 74, 0.88)' : 'rgba(2, 132, 199, 0.88)',
+          color: this._isRepairNow ? 'rgba(22, 163, 74, 0.62)' : 'rgba(255, 255, 255, 0.14)',
           onSelect: () => {
             if (this._onToggleRepair) this._onToggleRepair();
           }
@@ -1742,7 +1769,7 @@
         list.push({
           id: 'plan',
           label: this._planOpen ? 'СКРЫТЬ ПЛАН' : 'ПЛАНИРОВКА',
-          color: this._planOpen ? 'rgba(234, 88, 12, 0.90)' : 'rgba(37, 99, 235, 0.88)',
+          color: this._planOpen ? 'rgba(34, 197, 94, 0.62)' : 'rgba(255, 255, 255, 0.14)',
           onSelect: () => {
             this._planOpen = !this._planOpen;
             if (this._planOpen) {
@@ -1757,7 +1784,7 @@
       list.push({
         id: 'exit',
         label: 'ВЫХОД ИЗ VR',
-        color: 'rgba(220, 38, 38, 0.90)',
+        color: 'rgba(220, 38, 38, 0.65)',
         onSelect: () => this.exit()
       });
       return list;
@@ -1772,7 +1799,8 @@
         const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: new Array('local-floor') });
         this._session = session;
         this._planOpen = false;
-        session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+        // Повышаем чёткость рендера в Quest 3 (убираем зернистость и лесенки)
+        session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { framebufferScaleFactor: 1.35 }) });
         this._refSpace = await session.requestReferenceSpace('local');
         this._ensureTextures();
         this._redrawFloorPanel();
@@ -1836,6 +1864,32 @@
       gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     }
 
+    // Точный расчёт пересечения луча взгляда с плоскостью 3D-панели (устраняет смещение крайних кнопок)
+    _projectRayToPlane(lookYaw, lookPitch, planeYaw, planePitch) {
+      const cp = Math.cos(lookPitch);
+      const vx = Math.sin(lookYaw) * cp;
+      const vy = -Math.sin(lookPitch);
+      const vz = -Math.cos(lookYaw) * cp;
+
+      let dy = lookYaw - planeYaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      if (Math.abs(dy) > Math.PI * 0.45) return null;
+
+      // Поворот вектора взгляда в локальную систему панели (-planeYaw по Y, затем -planePitch по X)
+      const sy = Math.sin(-planeYaw), cy = Math.cos(-planeYaw);
+      const rx = vx * cy + vz * sy;
+      const rz1 = -vx * sy + vz * cy;
+
+      const sp = Math.sin(-planePitch), cp2 = Math.cos(-planePitch);
+      const ry = vy * cp2 - rz1 * sp;
+      const rz = vy * sp + rz1 * cp2;
+
+      if (rz >= -0.05) return null;
+      const t = -2.4 / rz;
+      return { x: rx * t, y: ry * t };
+    }
+
     _onXRFrame(now, frame) {
       if (!this._session) return;
       this._session.requestAnimationFrame((t, f) => this._onXRFrame(t, f));
@@ -1852,11 +1906,32 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       const m = pose.transform.matrix;
-      const lx = -m.at(8), ly = -m.at(9), lz = -m.at(10);
+      let aimOrigin = new Array(0, 0, 0);
+      let lx = -m.at(8), ly = -m.at(9), lz = -m.at(10);
+      let hasControllerRay = false;
+
+      if (this._session && this._session.inputSources) {
+        for (const src of this._session.inputSources) {
+          if (src && src.targetRayMode === 'tracked-pointer' && src.targetRaySpace) {
+            const rayPose = frame.getPose(src.targetRaySpace, this._refSpace);
+            if (rayPose && rayPose.transform) {
+              const rm = rayPose.transform.matrix;
+              aimOrigin = new Array(rm.at(12) - m.at(12), rm.at(13) - m.at(13), rm.at(14) - m.at(14));
+              lx = -rm.at(8);
+              ly = -rm.at(9);
+              lz = -rm.at(10);
+              hasControllerRay = true;
+              break;
+            }
+          }
+        }
+      }
+
       const lookYaw = Math.atan2(lx, -lz);
       const lookPitch = Math.asin(clamp(-ly, -1, 1));
 
-      if (!this._planOpen && lookPitch < 0.38) {
+      // Панель следует за взглядом только когда планировка закрыта и взгляд выше зоны меню
+      if (!this._planOpen && lookPitch < 0.34) {
         let diffP = lookYaw - this._panelYaw;
         while (diffP > Math.PI) diffP -= Math.PI * 2;
         while (diffP < -Math.PI) diffP += Math.PI * 2;
@@ -1876,25 +1951,36 @@
         });
       }
 
-      const floorPitch = 0.60;
+      // Компактное модальное меню управления (высота 0.56 рад ≈ 32° вниз)
+      const floorPitch = 0.56;
       const floorBtns = this._getFloorButtons();
-      const panelW = 1.18;
-      const panelH = 0.27;
-      const stepYaw = (panelW / 2.4) / floorBtns.length;
+      const panelW = 0.86;
+      const panelH = 0.195;
+      const panelHit = this._projectRayToPlane(lookYaw, lookPitch, this._panelYaw, floorPitch);
+
       floorBtns.forEach((b, idx) => {
-        const offsetIdx = idx - (floorBtns.length - 1) * 0.5;
+        const slotW = panelW / floorBtns.length;
+        const localCenterX = -panelW * 0.5 + slotW * (idx + 0.5);
+        const isInsideBtn = Boolean(
+          panelHit &&
+          Math.abs(panelHit.x - localCenterX) <= slotW * 0.47 &&
+          Math.abs(panelHit.y) <= panelH * 0.52
+        );
+        const btnYaw = this._panelYaw + Math.atan2(localCenterX, 2.4);
         targets.push({
           key: 'floor_' + b.id,
-          yaw: this._panelYaw + offsetIdx * stepYaw * 2.1,
+          yaw: btnYaw,
           pitch: floorPitch,
-          radius: 0.12,
-          glowScale: 0.20,
+          directHit: isInsideBtn,
+          radius: 0.0001,
+          glowScale: 0.16,
           onSelect: b.onSelect
         });
       });
 
-      const planPitch = 0.04;
-      const planH = 0.92;
+      // Планировка фиксируется в пространстве (this._planYaw)
+      const planPitch = 0.02;
+      const planH = 0.86;
       const planW = planH * this._planAspect;
       if (this._planOpen && this._planImg) {
         const radarBucket = Math.round(lookYaw * 18);
@@ -1902,18 +1988,21 @@
           this._lastRadarBucket = radarBucket;
           this._redrawPlanCanvas(lookYaw);
         }
+        const planHit = this._projectRayToPlane(lookYaw, lookPitch, this._planYaw, planPitch);
         for (let pIdx = 0; pIdx < this._planPoints.length; pIdx++) {
           const pp = this._planPoints.at(pIdx);
           const nx = (pp.leftPct / 100 - 0.5) * planW;
           const ny = (0.5 - pp.topPct / 100) * planH;
           const ptYaw = this._planYaw + Math.atan2(nx, 2.4);
           const ptPitch = planPitch - Math.atan2(ny, 2.4);
+          const isPtHit = Boolean(planHit && Math.hypot(planHit.x - nx, planHit.y - ny) <= 0.075);
           targets.push({
             key: 'plan_' + pp.id,
             yaw: ptYaw,
             pitch: ptPitch,
-            radius: 0.065,
-            glowScale: 0.13,
+            directHit: isPtHit,
+            radius: 0.0001,
+            glowScale: 0.12,
             onSelect: () => {
               this._planOpen = false;
               this._redrawFloorPanel();
@@ -1926,6 +2015,10 @@
       let hit = null, bestAng = Infinity;
       for (let i = 0; i < targets.length; i++) {
         const t = targets.at(i);
+        if (t.directHit) {
+          hit = t;
+          break;
+        }
         let dy = t.yaw - lookYaw;
         while (dy > Math.PI) dy -= Math.PI * 2;
         while (dy < -Math.PI) dy += Math.PI * 2;
@@ -1985,7 +2078,26 @@
         }
 
         if (this._gazeTarget && this._cursorTex && gazeProgress > 0.01) {
-          this._drawSprite(this._vpMat, lookYaw, lookPitch, 0.075, 0.075, this._cursorTex, 1.0, 0.10);
+          this._drawSprite(this._vpMat, lookYaw, lookPitch, 0.068, 0.068, this._cursorTex, 1.0, 0.10);
+        }
+
+        if (hasControllerRay && this._rayBuf && this._whiteTex) {
+          const cr = this._viewer._cubeRenderer;
+          const p = cr.program;
+          const ox = aimOrigin.at(0), oy = aimOrigin.at(1), oz = aimOrigin.at(2);
+          const len = this._gazeTarget ? 2.35 : 1.6;
+          const verts = new Float32Array(new Array(
+            ox, oy - 0.015, oz,
+            ox + lx * len, oy + ly * len, oz + lz * len
+          ));
+          gl.bindBuffer(gl.ARRAY_BUFFER, this._rayBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+          gl.vertexAttribPointer(p.aPos, 3, gl.FLOAT, false, 0, 0);
+          gl.uniform1f(p.uDepth, 0.08);
+          gl.uniform1f(p.uOpacity, this._gazeTarget ? 0.92 : 0.45);
+          gl.uniformMatrix4fv(p.uProj, false, this._vpMat);
+          gl.bindTexture(gl.TEXTURE_2D, this._whiteTex);
+          gl.drawArrays(gl.LINES, 0, 2);
         }
       }
     }
