@@ -35,11 +35,11 @@
   // =========================================================================
   // ГЛАВНЫЕ НАСТРОЙКИ ПРОЕКТА
   // =========================================================================
-  var ENABLE_REPAIR_SWITCH = false; // true = сравнение отделки включено, false = полностью скрыто
+  var ENABLE_REPAIR_SWITCH = true; // true = сравнение отделки включено, false = полностью скрыто
   var REPAIR_COMPARE_MODE = "switch"; // "slider" = шторка До/После на экране, "switch" = iOS-тумблер
-  var ENABLE_SWITCH_HINT = false;   // true = показывать подсказку под iOS-тумблером, false = скрыть
+  var ENABLE_SWITCH_HINT = true;   // true = показывать подсказку под iOS-тумблером, false = скрыть
   var ENABLE_MINIMAP = true;
-  var ENABLE_DOLLHOUSE = true;            // true = 3D-план сверху (кукольный домик) включен
+  var ENABLE_DOLLHOUSE = false;            // true = 3D-план сверху (кукольный домик) включен
   var START_WITH_DOLLHOUSE = false;        // true = открывать тур сразу с 3D-плана сверху
   var DOLLHOUSE_SHOW_POINTS = false;       // true = показывать синие точки на 3D-плане, false = только названия комнат
   var MINIMAP_BTN_TEXT = "";               // Свой текст кнопки планировки (если пусто: "2D-план" при 3D-плане или "Планировка")
@@ -70,12 +70,12 @@
   var START_WITH_REPAIR = false;    // true = старт с ремонтом (_REPAIR), false = без ремонта
   var START_SCENE_INDEX = 2;        // Индекс стартовой сцены (нумерация с 0)
   var KEEP_VIEW_ANGLE = true;       // true = смотреть по ходу движения, false = стартовый ракурс сцены (initialViewParameters)
-  var APARTMENT_TITLE = "КВАРТИРА-2С | 36,95м²";
-  var TILES_URL = "https://storage.yandexcloud.net/kleversad/2c-s36/tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
+  var APARTMENT_TITLE = "1-КОМНАТНАЯ | 39м²";
+  var TILES_URL = "https://storage.yandexcloud.net/3d-zhk-mayakovsky/tip1-1k39/tiles";          // Путь к тайлам: "tiles" или ссылка на Яндекс Облако (без слеша на конце)
   var CAMERA_DRAG_SPEED = 0.65;     // Скорость вращения камеры (0.3 - плавно, 1.0 - стандарт)
   var CAMERA_INERTIA = 4.5;         // Затухание инерции (2.0 - длинный докат, 8.0 - быстрая остановка)
   var RADAR_ANGLE_OFFSET = 180;     // Базовый угол поворота луча радара (0 - 360 градусов)
-  var ONLINE_ZHK_ID = "kleversad";           // Код ЖК для онлайн-показа (если пусто — функция отключена)
+  var ONLINE_ZHK_ID = "mayakovsky";           // Код ЖК для онлайн-показа (если пусто — функция отключена)
   var ONLINE_SHOW_URL = "https://functions.yandexcloud.net/d4e33sb9b1c6d8derego";         // URL облачной функции онлайн-показа в Yandex Cloud
   var ONLINE_HOST_KEY = "";         // Секретный ключ после ?host= для запуска ведущего
   // =========================================================================

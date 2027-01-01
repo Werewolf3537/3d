@@ -10,12 +10,12 @@
 
 :root {
   /* Мини-карта: размер, позиция контейнера и масштаб схемы внутри */
-  --map-width-desktop: 34vw;
+  --map-width-desktop: 24vw;
   --map-height-desktop: 80vh;
   --map-img-scale-desktop: 100%;
   --map-bottom-desktop: 20px;
   --map-left-desktop: 20px;
-  --map-width-mobile: 74vw;
+  --map-width-mobile: 75vw;
   --map-height-mobile: 74vh;
   --map-img-scale-mobile: 100%;
   --map-bottom-mobile: 20px;
@@ -23,26 +23,26 @@
 
   /* 3D-план (Кукольный домик): размер плашек с текстом */
   --dh-pill-scale-desktop: 1;
-  --dh-pill-scale-mobile: 0.8;
+  --dh-pill-scale-mobile: 1;
 
   /* Картинка с текстом под логотипом ЖК */
-  --dynamic-image-scale-pc: 0.65;
+  --dynamic-image-scale-pc: 1;
   --dynamic-image-scale-mobile: 0.4;
-  --dynamic-image-opacity: 1;
+  --dynamic-image-opacity: 0.5;
 
   /* Текст-подсказка под iOS-тумблером переключения отделки */
   --switch-text-scale-pc: 1.5;
   --switch-text-scale-mobile: 0.85;
 
   /* Точки и луч-радар мини-карты */
-  --map-point-size-desktop: 3.5cqw;
-  --map-point-size-mobile: 5.5cqw;
+  --map-point-size-desktop: 4.5cqw;
+  --map-point-size-mobile: 4.5cqw;
   --map-point-color: #007bff;
   --map-point-opacity: 0.8;
   --map-point-border: #ffffff;
 
-  --map-dot-size-desktop: 3.8cqw;
-  --map-dot-size-mobile: 6cqw;
+  --map-dot-size-desktop: 5cqw;
+  --map-dot-size-mobile: 5cqw;
   --map-dot-color: #ff3333;
   --map-dot-border: #ffffff;
 
