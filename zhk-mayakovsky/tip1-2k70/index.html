@@ -47,8 +47,9 @@
   </div>
   <div id="demo-watermark-overlay" class="demo-watermark-layer is-hidden" aria-hidden="true"></div>
 
-  <!-- Блокировка экрана на время работы АвтоГида -->
+  <!-- Блокировка экрана на время работы АвтоГида и OBS-демо -->
   <div id="guide-screen-lock" class="is-hidden" aria-hidden="true"></div>
+  <div id="obs-demo-lock" class="is-hidden" aria-hidden="true"></div>
 
   <!-- Субтитры АвтоГида -->
   <div id="audio-guide-subtitles" class="ag-subtitles is-hidden" aria-live="polite"></div>
@@ -98,7 +99,7 @@
   <!-- Модуль интерактивного квеста / розыгрыша -->
   <div id="quest-hud-bar" class="quest-hud is-hidden" aria-live="polite">
     <img id="quest-hud-icon" src="img/hot_key.png" alt="">
-    <span id="quest-hud-label">Найдено: 0 из 3</span>
+    <span id="quest-hud-label"> 0 из 3</span>
   </div>
 
   <div id="quest-intro-modal" class="quest-backdrop is-hidden" aria-hidden="true">
@@ -132,7 +133,7 @@
       <div class="quest-card-desc" id="quest-win-desc">Оставьте контакты, чтобы менеджер закрепил подарок за вашим номером телефона:</div>
       <form id="quest-lead-form" class="quest-form">
         <input type="text" id="quest-lead-name" class="quest-input" placeholder="Ваше имя" required>
-        <input type="tel" id="quest-lead-phone" class="quest-input" placeholder="+7 (___) ___-__-__" required>
+        <input type="tel" id="quest-lead-phone" class="quest-input" placeholder="89991234567" required>
         <button type="submit" id="quest-lead-submit" class="quest-primary-btn">Зафиксировать подарок</button>
         <div style="font-size:11px;line-height:1.35;color:rgba(255,255,255,0.55);margin-top:4px;">Заполняя персональные данные, вы соглашаетесь на передачу контактов исключительно застройщику данного ЖК для фиксации бонуса. Данные третьим лицам не передаются.</div>
       </form>
@@ -243,6 +244,26 @@
     </div>
   </div>
 
+  <!-- Кукольный домик (3D-план сверху) -->
+  <div id="dollhouse-overlay" class="dollhouse-overlay is-hidden" aria-hidden="true">
+    <div id="dollhouse-floors" class="dh-floors-bar is-hidden"></div>
+    <div id="dollhouse-viewport" class="dollhouse-viewport">
+      <div id="dollhouse-inner" class="dollhouse-inner">
+        <img src="img/dollhouse.jpg?v=1798270814" id="dollhouse-img" alt="3D-вид квартиры сверху">
+        <div id="dollhouse-points"></div>
+      </div>
+    </div>
+    <div class="dollhouse-bottom-bar">
+      <button type="button" id="dollhouse-enter-btn" class="dollhouse-back-btn" title="Вернуться в панораму 360°" aria-label="Вернуться в панораму 360°">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5"/>
+          <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+        </svg>
+      </button>
+      <button type="button" id="dollhouse-labels-btn" class="dollhouse-labels-btn">Скрыть названия</button>
+    </div>
+  </div>
+
   <!-- Мини-карта планировки -->
   <div id="mini-map-hint" class="map-open-hint-box">
     <span>Навигация по планировке</span>
@@ -253,15 +274,13 @@
       </svg>
     </span>
   </div>
-  <button id="mini-map-toggle-btn" class="map-open-button">Планировка</button>
+  <div id="bottom-plans-bar" class="bottom-plans-bar">
+    <button id="mini-map-toggle-btn" class="map-open-button">Планировка</button>
+    <button type="button" id="dollhouse-open-btn" class="dollhouse-open-button is-hidden">3D-план</button>
+  </div>
 
   <div id="mini-map-wrapper">
-    <button type="button" id="mini-map-close-btn" aria-label="Свернуть планировку">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
+    <div id="mini-map-close-btn">&times;</div>
     <div id="mini-map-floors" class="map-floors-bar is-hidden"></div>
     <div id="mini-map-viewport" class="map-viewport">
       <div id="mini-map-inner" class="map-inner">
