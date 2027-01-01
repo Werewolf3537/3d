@@ -28,6 +28,25 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
 
+  <script>
+    if (/[?&](?:clean(?:=1)?|domclick(?:=1)?|=domclick)(?:&|$)/i.test(window.location.search)) {
+      document.documentElement.classList.add('domclick-clean');
+    }
+  </script>
+  <style>
+    html.domclick-clean #sceneList,
+    html.domclick-clean #sceneListToggle,
+    html.domclick-clean .custom-zhk-top-round,
+    html.domclick-clean .custom-wolf-watermark-bottom,
+    html.domclick-clean #wolf-watermark-card,
+    html.domclick-clean #quest-win-modal {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
+
   <link rel="stylesheet" href="style.css">
   <link rel="icon" type="image/png" href="../favicon.png">
 </head>
