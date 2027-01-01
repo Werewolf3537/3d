@@ -2110,13 +2110,15 @@
       });
     }
 
-    var planPts = [];
+    var planPts = new Array();
     if (ENABLE_MINIMAP && Array.isArray(data.scenes)) {
       data.scenes.forEach(function(sc) {
         if (sc.name && sc.name.endsWith('_REPAIR')) return;
         if (sc.mapCoords && sc.mapCoords.left && sc.mapCoords.top) {
+          var pairObj = getScenePair(findSceneById(sc.id));
           planPts.push({
             id: sc.id,
+            repairId: (pairObj && pairObj.repair && pairObj.repair.data) ? pairObj.repair.data.id : '',
             leftPct: parseFloat(sc.mapCoords.left) || 50,
             topPct: parseFloat(sc.mapCoords.top) || 50
           });
@@ -2124,11 +2126,14 @@
       });
     }
     var planSrcUrl = (mapImageEl && mapImageEl.getAttribute('src')) ? mapImageEl.getAttribute('src') : 'img/plan.jpg';
+    var activeIdNow = (activeWrap && activeWrap.data) ? activeWrap.data.id : '';
 
     xrCtrl.configure({
       hotspots: hotspotsList,
       planPoints: planPts,
       planUrl: planSrcUrl,
+      activeSceneId: activeIdNow,
+      radarOffsetDeg: RADAR_ANGLE_OFFSET,
       hasRepair: Boolean(ENABLE_REPAIR_SWITCH && hasAnyRepairScenes),
       isRepair: Boolean(isWhiteStyle),
       onToggleRepair: function() {
